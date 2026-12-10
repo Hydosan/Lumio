@@ -1,0 +1,389 @@
+export type Locale = 'zh' | 'en';
+
+export interface Messages {
+  brand: {
+    name: string;
+    short: string;
+  };
+  header: {
+    searchPlaceholder: string;
+    submitShow: string;
+    admin: string;
+    allChina: string;
+    syncedPrefix: string;
+    neverSynced: string;
+    liveCountSuffix: string;
+    dbNotConfigured: string;
+    filtersLabel: string;
+    settingsLabel: string;
+    languageLabel: string;
+    mapStyleLabel: string;
+    mapStyles: Record<'paper' | 'dark' | 'streets' | 'satellite', string>;
+    searchSuggestions: {
+      cities: string;
+      artists: string;
+      shows: string;
+      empty: string;
+    };
+  };
+  filters: {
+    allDates: string;
+    tonight: string;
+    weekend: string;
+    next30d: string;
+    dateRangeLabel: string;
+    fromLabel: string;
+    toLabel: string;
+    clearRange: string;
+    allTypes: string;
+    livehouse: string;
+    concert: string;
+    festival: string;
+    clearAll: string;
+    dateLabel: string;
+    typeLabel: string;
+    cityLabel: string;
+  };
+  map: {
+    loading: string;
+    missingTokenTitle: string;
+    missingTokenBody: string;
+    multiShowSuffix: string;
+    coordExact: string;
+    coordAddress: string;
+    coordCity: string;
+  };
+  list: {
+    kicker: string;
+    allShowsBack: string;
+    entryPass: string;
+    seeMore: string;
+    viewPost: string;
+    collapse: string;
+    expand: string;
+    emptyTitle: string;
+    emptyBody: string;
+    emptyDbTitle: string;
+    emptyDbBody: string;
+    priceTbd: string;
+  };
+  drawer: {
+    close: string;
+    backLabel: string;
+    artists: string;
+    dateTimeLabel: string;
+    venueLabel: string;
+    admissionLabel: string;
+    serialLabel: string;
+    openInAmap: string;
+    sourceLabel: string;
+    getTickets: string;
+    noTicketLink: string;
+    moreAtVenue: string;
+    coordNoteCityFallback: string;
+  };
+  submit: {
+    title: string;
+    subtitle: string;
+    eventTitle: string;
+    eventTitlePlaceholder: string;
+    artists: string;
+    artistsPlaceholder: string;
+    eventType: string;
+    city: string;
+    cityPlaceholder: string;
+    venueName: string;
+    venuePlaceholder: string;
+    address: string;
+    addressPlaceholder: string;
+    startTime: string;
+    priceMin: string;
+    priceMax: string;
+    platform: string;
+    ticketUrl: string;
+    posterUrl: string;
+    notes: string;
+    cancel: string;
+    submitBtn: string;
+    submitting: string;
+    successTitle: string;
+    successBody: string;
+    submitAnother: string;
+    insertCoinTitle: string;
+    insertCoinSub: string;
+    coinModalKicker: string;
+    coinModalTitle: string;
+    coinReady: string;
+    coinAccepted: string;
+    putCoinBtn: string;
+    skipToForm: string;
+    platforms: Record<'damai' | 'maoyan' | 'showstart' | 'xiaohongshu' | 'wechat' | 'other', string>;
+  };
+}
+
+export const MESSAGES: Record<Locale, Messages> = {
+  zh: {
+    brand: {
+      name: 'LUMIO',
+      short: 'LUMIO',
+    },
+    header: {
+      searchPlaceholder: '搜索歌手、巡演、LIVEHOUSE 或城市...',
+      submitShow: '提交演出',
+      admin: '管理后台',
+      allChina: '全国',
+      syncedPrefix: '更新于',
+      neverSynced: '等待首次同步',
+      liveCountSuffix: '场演出',
+      dbNotConfigured: '数据库未连接',
+      filtersLabel: '筛选',
+      settingsLabel: '设置',
+      languageLabel: '界面语言',
+      mapStyleLabel: '地图底图',
+      mapStyles: {
+        paper: '纸感',
+        dark: '墨黑',
+        streets: '街道',
+        satellite: '卫星',
+      },
+      searchSuggestions: {
+        cities: '热门城市',
+        artists: '相关艺人',
+        shows: '现场演出',
+        empty: '未找到匹配建议',
+      },
+    },
+    filters: {
+      allDates: '全部时间',
+      tonight: '今晚',
+      weekend: '本周末',
+      next30d: '近30天',
+      dateRangeLabel: '自定义日期范围',
+      fromLabel: '开始',
+      toLabel: '结束',
+      clearRange: '清除日期',
+      allTypes: '全部',
+      livehouse: 'Livehouse',
+      concert: '演唱会',
+      festival: '音乐节',
+      clearAll: '重置全部',
+      dateLabel: '时间',
+      typeLabel: '类型',
+      cityLabel: '城市',
+    },
+    map: {
+      loading: 'LOADING MAPBOX...',
+      missingTokenTitle: '缺少 MAPBOX TOKEN',
+      missingTokenBody: '请在 .env.local 中设置 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 以加载矢量地图。',
+      multiShowSuffix: '场',
+      coordExact: '精准场馆',
+      coordAddress: '地址解析',
+      coordCity: '城市中心',
+    },
+    list: {
+      kicker: '附近演出',
+      allShowsBack: '全部演出',
+      entryPass: '/ LUMIO -CHINA /',
+      seeMore: '查看详情',
+      viewPost: '小红书原帖',
+      collapse: '收起卡片',
+      expand: '展开卡片',
+      emptyTitle: '暂无符合条件的演出',
+      emptyBody: '试试调整日期或城市筛选，或在设置中提交大麦/小红书/地下演出。',
+      emptyDbTitle: '等待数据库连接',
+      emptyDbBody: '请先配置 DATABASE_URL 并运行同步任务以拉取真实演出。',
+      priceTbd: '待定',
+    },
+    drawer: {
+      close: '关闭',
+      backLabel: '⏎ 返回',
+      artists: '参演阵容',
+      dateTimeLabel: '演出时间',
+      venueLabel: '城市 · 场馆',
+      admissionLabel: '票价',
+      serialLabel: '编号',
+      openInAmap: '高德导航',
+      sourceLabel: '来源',
+      getTickets: '立即购票',
+      noTicketLink: '暂无链接',
+      moreAtVenue: '同场馆近期演出',
+      coordNoteCityFallback: '暂未匹配精确场馆坐标，当前落点位于城市中心。',
+    },
+    submit: {
+      title: '提交说唱演出',
+      subtitle: '补充大麦、猫眼、小红书或地下巡演，自动查重并定位上架。',
+      eventTitle: '演出名称 *',
+      eventTitlePlaceholder: '例如：法老 2026 全国巡演 成都站',
+      artists: '参演艺人（斜杠 / 或逗号分隔）',
+      artistsPlaceholder: '例如：法老 / 秃子2Z',
+      eventType: '演出类型 *',
+      city: '城市 *',
+      cityPlaceholder: '选择或输入城市',
+      venueName: '场馆名称 *',
+      venuePlaceholder: '输入 LIVEHOUSE 或体育馆自动补全',
+      address: '详细地址（可选）',
+      addressPlaceholder: '填写街道地址提升定位精准度',
+      startTime: '开演时间（北京时间）*',
+      priceMin: '最低票价 (¥)',
+      priceMax: '最高票价 (¥)',
+      platform: '来源平台 *',
+      ticketUrl: '购票 / 原文链接 *',
+      posterUrl: '海报图片链接（留空则使用国潮默认海报）',
+      notes: '备注（可选）',
+      cancel: '取消',
+      submitBtn: '提交审核',
+      submitting: '提交中...',
+      successTitle: '提交成功',
+      successBody: '已进入审核队列，通过后将自动查重并上架地图。',
+      submitAnother: '继续提交',
+      insertCoinTitle: '投币 / 提交演出',
+      insertCoinSub: 'INSERT COIN · SUBMIT',
+      coinModalKicker: '/ LUMIO 街机投币口 /',
+      coinModalTitle: '投入硬币解锁演出提交',
+      coinReady: 'CREDIT 00 · 等待投币',
+      coinAccepted: 'CREDIT 01 · 已解锁！',
+      putCoinBtn: '投入硬币',
+      skipToForm: '直接填写表单',
+      platforms: {
+        damai: '大麦 DAMAI',
+        maoyan: '猫眼 MAOYAN',
+        showstart: '秀动 SHOWSTART',
+        xiaohongshu: '小红书 REDNOTE',
+        wechat: '微信公众号',
+        other: '其他 / 地下海报',
+      },
+    },
+  },
+  en: {
+    brand: {
+      name: 'LUMIO',
+      short: 'LUMIO',
+    },
+    header: {
+      searchPlaceholder: 'SEARCH ARTIST, TOUR, VENUE, CITY...',
+      submitShow: 'SUBMIT SHOW',
+      admin: 'ADMIN',
+      allChina: 'ALL CHINA',
+      syncedPrefix: 'SYNCED',
+      neverSynced: 'NOT SYNCED',
+      liveCountSuffix: 'SHOWS',
+      dbNotConfigured: 'DB UNCONFIGURED',
+      filtersLabel: 'FILTERS',
+      settingsLabel: 'SETTINGS',
+      languageLabel: 'LANGUAGE',
+      mapStyleLabel: 'MAP SURFACE',
+      mapStyles: {
+        paper: 'Paper',
+        dark: 'Ink',
+        streets: 'Streets',
+        satellite: 'Satellite',
+      },
+      searchSuggestions: {
+        cities: 'CITIES',
+        artists: 'ARTISTS',
+        shows: 'LIVE SHOWS',
+        empty: 'NO SUGGESTIONS',
+      },
+    },
+    filters: {
+      allDates: 'ALL',
+      tonight: 'TONIGHT',
+      weekend: 'WEEKEND',
+      next30d: '30D',
+      dateRangeLabel: 'CUSTOM DATE RANGE',
+      fromLabel: 'FROM',
+      toLabel: 'TO',
+      clearRange: 'CLEAR',
+      allTypes: 'ALL',
+      livehouse: 'LIVEHOUSE',
+      concert: 'CONCERT',
+      festival: 'FESTIVAL',
+      clearAll: 'RESET ALL',
+      dateLabel: 'DATE',
+      typeLabel: 'TYPE',
+      cityLabel: 'CITY',
+    },
+    map: {
+      loading: 'LOADING MAPBOX...',
+      missingTokenTitle: 'MAPBOX TOKEN MISSING',
+      missingTokenBody: 'Set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in .env.local to enable Mapbox tiles.',
+      multiShowSuffix: 'SHOWS',
+      coordExact: 'EXACT VENUE',
+      coordAddress: 'ADDRESS',
+      coordCity: 'CITY CENTER',
+    },
+    list: {
+      kicker: 'LIVE SHOWS',
+      allShowsBack: 'ALL SHOWS',
+      entryPass: '/ LUMIO -CHINA /',
+      seeMore: 'SEE MORE',
+      viewPost: 'VIEW POST',
+      collapse: 'COLLAPSE',
+      expand: 'EXPAND',
+      emptyTitle: 'NO MATCHING SHOWS',
+      emptyBody: 'Adjust filters or submit a Damai / Xiaohongshu / underground flyer from Settings.',
+      emptyDbTitle: 'DATABASE REQUIRED',
+      emptyDbBody: 'Configure DATABASE_URL and run the sync pipeline first.',
+      priceTbd: 'TBD',
+    },
+    drawer: {
+      close: 'CLOSE',
+      backLabel: '⏎ BACK',
+      artists: 'LINEUP',
+      dateTimeLabel: 'DATE & TIME',
+      venueLabel: 'CITY · VENUE',
+      admissionLabel: 'ADMISSION',
+      serialLabel: 'SERIAL NO.',
+      openInAmap: 'AMAP NAV',
+      sourceLabel: 'SOURCE',
+      getTickets: 'GET TICKETS',
+      noTicketLink: 'NO LINK',
+      moreAtVenue: 'MORE AT THIS VENUE',
+      coordNoteCityFallback: 'Exact venue coordinates unavailable; pinned at city centroid.',
+    },
+    submit: {
+      title: 'SUBMIT A RAP SHOW',
+      subtitle: 'Add a Damai, Maoyan, Xiaohongshu, or underground gig. Auto-deduped & geocoded on approval.',
+      eventTitle: 'SHOW TITLE *',
+      eventTitlePlaceholder: 'E.G. PHARAOH 2026 CHINA TOUR - CHENGDU',
+      artists: 'ARTISTS (SEPARATED BY / OR ,)',
+      artistsPlaceholder: 'E.G. PHARAOH / 秃子2Z',
+      eventType: 'SHOW TYPE *',
+      city: 'CITY *',
+      cityPlaceholder: 'SELECT CITY',
+      venueName: 'VENUE NAME *',
+      venuePlaceholder: 'TYPE LIVEHOUSE OR ARENA TO AUTOCOMPLETE',
+      address: 'STREET ADDRESS (OPTIONAL)',
+      addressPlaceholder: 'IMPROVES GEOCODING ACCURACY',
+      startTime: 'START TIME (CST) *',
+      priceMin: 'MIN PRICE (¥)',
+      priceMax: 'MAX PRICE (¥)',
+      platform: 'SOURCE PLATFORM *',
+      ticketUrl: 'TICKET / SOURCE URL *',
+      posterUrl: 'POSTER URL (OPTIONAL — USES DEFAULT CN FLYER)',
+      notes: 'NOTES (OPTIONAL)',
+      cancel: 'CANCEL',
+      submitBtn: 'SUBMIT',
+      submitting: 'SUBMITTING...',
+      successTitle: 'SUBMITTED',
+      successBody: 'Your show is in the moderation queue.',
+      submitAnother: 'SUBMIT ANOTHER',
+      insertCoinTitle: 'INSERT COIN',
+      insertCoinSub: 'SUBMIT A SHOW',
+      coinModalKicker: '/ LUMIO ARCADE SLOT /',
+      coinModalTitle: 'DROP A COIN TO SUBMIT A SHOW',
+      coinReady: 'CREDIT 00 · READY',
+      coinAccepted: 'CREDIT 01 · UNLOCKED',
+      putCoinBtn: 'PUT COIN IN',
+      skipToForm: 'SKIP TO FORM',
+      platforms: {
+        damai: 'DAMAI (大麦)',
+        maoyan: 'MAOYAN (猫眼)',
+        showstart: 'SHOWSTART (秀动)',
+        xiaohongshu: 'XIAOHONGSHU (小红书)',
+        wechat: 'WECHAT (公众号)',
+        other: 'OTHER / FLYER',
+      },
+    },
+  },
+};

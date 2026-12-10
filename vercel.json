@@ -1,0 +1,43 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/sync-showstart/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "src/app/api/schedules/sync-xiaohongshu/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
+    "src/app/api/schedules/archive-past/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "sync-showstart": {
+      "schedule": "*/30 * * * *",
+      "timezone": "Asia/Shanghai",
+      "function": "api/schedules/sync-showstart"
+    },
+    "sync-xiaohongshu": {
+      "schedule": "0 */2 * * *",
+      "timezone": "Asia/Shanghai",
+      "function": "api/schedules/sync-xiaohongshu"
+    },
+    "archive-past": {
+      "schedule": "15 4 * * *",
+      "timezone": "Asia/Shanghai",
+      "function": "api/schedules/archive-past"
+    }
+  }
+}
