@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   DATE_PRESETS,
   EVENT_TYPE_FILTERS,
@@ -10,6 +10,8 @@ import {
 } from '@/lib/events/query';
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
+import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
+import { EntrySequence, type EntryAction } from '../landing/EntrySequence';
 import { SubmitEventModal } from '../submit/SubmitEventModal';
 import { ArcadeCoinSlot } from './ArcadeCoinSlot';
 import { MapboxCanvas, type MapboxStyleKey } from './MapboxCanvas';
@@ -22,6 +24,27 @@ function parseDatePreset(raw: string | null): DatePreset {
 
 function parseTypeFilter(raw: string | null): EventTypeFilter {
   return EVENT_TYPE_FILTERS.includes(raw as EventTypeFilter) ? (raw as EventTypeFilter) : 'all';
+}
+
+const ENTRY_SEEN_KEY = 'lumio:entry-seen';
+const DEEP_LINK_PARAMS = ['event', 'q', 'city', 'type', 'date', 'from', 'to'];
+
+/** Reads the "entry seen" flag without a hydration mismatch (server: unknown). */
+function useEntrySeen(): 'unknown' | 'seen' | 'unseen' {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('storage', onChange);
+      return () => window.removeEventListener('storage', onChange);
+    },
+    () => {
+      try {
+        return localStorage.getItem(ENTRY_SEEN_KEY) ? 'seen' : 'unseen';
+      } catch {
+        return 'seen';
+      }
+    },
+    () => 'unknown',
+  );
 }
 
 export function MapExplorer() {
@@ -61,6 +84,16 @@ export function MapExplorer() {
   const [submitOpen, setSubmitOpen] = useState(false);
 
   const surface = mapStyle === 'paper' ? 'paper' : 'ink';
+
+  // Entry sequence (intro loader + landing) shows on first visit only, and
+  // never in front of a deep link (shared show, search or filter URL).
+  const entrySeen = useEntrySeen();
+  const [entryOverride, setEntryOverride] = useState<'intro' | 'done' | null>(null);
+  const [entryKey, setEntryKey] = useState(0);
+  const isDeepLink = DEEP_LINK_PARAMS.some((key) => searchParams.has(key));
+  const entryStage: 'pending' | 'intro' | 'done' =
+    entryOverride ??
+    (entrySeen === 'unknown' ? 'pending' : entrySeen === 'seen' || isDeepLink ? 'done' : 'intro');
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -160,6 +193,36 @@ export function MapExplorer() {
     [events, selectedEventSlug],
   );
 
+  const entryPosters = useMemo(() => {
+    const urls = new Set<string>();
+    for (const ev of catalogEvents) {
+      const url = getDisplayPosterUrl(ev.posterUrl, 360);
+      // Same-origin only, so the WebGL poster wall never taints its canvas
+      if (url && url.startsWith('/')) urls.add(url);
+      if (urls.size >= 14) break;
+    }
+    urls.add(DEFAULT_POSTER_URL);
+    return [...urls];
+  }, [catalogEvents]);
+
+  const handleEnter = useCallback((action: EntryAction) => {
+    try {
+      localStorage.setItem(ENTRY_SEEN_KEY, '1');
+    } catch {
+      // Private mode: the landing simply shows again next visit.
+    }
+    document.documentElement.setAttribute('data-lumio-seen', '');
+    setEntryOverride('done');
+    if (action === 'cities') setOpenPopover('filters');
+    if (action === 'submit') setSubmitOpen(true);
+  }, []);
+
+  const replayIntro = useCallback(() => {
+    setOpenPopover(null);
+    setEntryKey((k) => k + 1);
+    setEntryOverride('intro');
+  }, []);
+
   const resetAllFilters = useCallback(() => {
     setSearchDraft(null);
     updateParams({
@@ -176,103 +239,111 @@ export function MapExplorer() {
   return (
     <main
       data-surface={surface}
-      className="relative h-[100dvh] w-screen overflow-hidden bg-[var(--surface-bg)] text-[var(--surface-ink)]"
+      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--surface-bg)] text-[var(--surface-ink)]"
     >
       {/* 16mm animated film grain texture */}
       <div className="rr-grain" aria-hidden="true" />
 
-      {/* Full-viewport Mapbox GL JS Canvas */}
-      <MapboxCanvas
-        events={events}
-        selectedCity={selectedCity}
-        selectedEventSlug={selectedEventSlug}
-        hoveredEventId={hoveredEventId}
-        mapStyle={mapStyle}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        locale={locale}
-        t={t}
-      />
+      {/* Map UI is inert while the entry overlay is in front of it */}
+      <div className="contents" inert={entryStage !== 'done'}>
+        {/* Full-viewport Mapbox GL JS Canvas */}
+        <MapboxCanvas
+          events={events}
+          selectedCity={selectedCity}
+          selectedEventSlug={selectedEventSlug}
+          hoveredEventId={hoveredEventId}
+          mapStyle={mapStyle}
+          onSelectEvent={(ev) => {
+            setOpenPopover(null);
+            updateParams({ event: ev.slug });
+          }}
+          locale={locale}
+          t={t}
+        />
 
-      {/* Sharp Industrial 3-Zone Top Bar */}
-      <TopBar
-        locale={locale}
-        onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
-        t={t}
-        searchQuery={searchInput}
-        onSearchChange={setSearchInput}
-        selectedCity={selectedCity}
-        onSelectCity={(city) => updateParams({ city, event: null })}
-        selectedType={selectedType}
-        onSelectType={(type) => updateParams({ type, event: null })}
-        selectedDate={selectedDate}
-        onSelectDate={(date) =>
-          updateParams({ date, from: null, to: null, event: null })
-        }
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateRangeChange={(from, to) =>
-          updateParams({
-            date: null,
-            from: from || null,
-            to: to || null,
-            event: null,
-          })
-        }
-        onResetFilters={resetAllFilters}
-        mapStyle={mapStyle}
-        onSelectMapStyle={setMapStyle}
-        totalEvents={events.length}
-        lastSyncedAt={lastSyncedAt}
-        dbConfigured={dbConfigured}
-        cityCounts={cityCounts}
-        suggestionEvents={catalogEvents.length > 0 ? catalogEvents : events}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        onOpenSubmit={() => setSubmitOpen(true)}
-        openPopover={openPopover}
-        onOpenPopoverChange={setOpenPopover}
-      />
+        {/* Sharp Industrial 3-Zone Top Bar */}
+        <TopBar
+          locale={locale}
+          onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
+          t={t}
+          searchQuery={searchInput}
+          onSearchChange={setSearchInput}
+          selectedCity={selectedCity}
+          onSelectCity={(city) => updateParams({ city, event: null })}
+          selectedType={selectedType}
+          onSelectType={(type) => updateParams({ type, event: null })}
+          selectedDate={selectedDate}
+          onSelectDate={(date) =>
+            updateParams({ date, from: null, to: null, event: null })
+          }
+          fromDate={fromDate}
+          toDate={toDate}
+          onDateRangeChange={(from, to) =>
+            updateParams({
+              date: null,
+              from: from || null,
+              to: to || null,
+              event: null,
+            })
+          }
+          onResetFilters={resetAllFilters}
+          mapStyle={mapStyle}
+          onSelectMapStyle={setMapStyle}
+          totalEvents={events.length}
+          lastSyncedAt={lastSyncedAt}
+          dbConfigured={dbConfigured}
+          cityCounts={cityCounts}
+          suggestionEvents={catalogEvents.length > 0 ? catalogEvents : events}
+          onSelectEvent={(ev) => {
+            setOpenPopover(null);
+            updateParams({ event: ev.slug });
+          }}
+          onOpenSubmit={() => setSubmitOpen(true)}
+          onReplayIntro={replayIntro}
+          openPopover={openPopover}
+          onOpenPopoverChange={setOpenPopover}
+        />
 
-      {/* Print-Proof Roster Grid & Tilted Dark Editorial Detail Modal */}
-      <UnifiedEventCard
-        events={events}
-        loading={loading}
-        dbConfigured={dbConfigured}
-        selectedEvent={selectedEvent}
-        selectedCity={selectedCity}
-        selectedType={selectedType}
-        selectedDate={selectedDate}
-        fromDate={fromDate}
-        toDate={toDate}
-        searchQuery={urlQuery}
-        onClearCity={() => updateParams({ city: null, event: null })}
-        onClearType={() => updateParams({ type: null, event: null })}
-        onClearDate={() => updateParams({ date: null, from: null, to: null, event: null })}
-        onClearSearch={() => {
-          setSearchDraft(null);
-          updateParams({ q: null, event: null });
-        }}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        onCloseDetail={() => updateParams({ event: null })}
-        onSelectArtist={(artist) => {
-          setSearchInput(artist);
-          updateParams({ q: artist, event: null });
-        }}
-        onHoverEvent={setHoveredEventId}
-        locale={locale}
-        t={t}
-      />
+        {/* Print-Proof Roster Grid & Tilted Dark Editorial Detail Modal */}
+        <UnifiedEventCard
+          events={events}
+          loading={loading}
+          dbConfigured={dbConfigured}
+          selectedEvent={selectedEvent}
+          selectedCity={selectedCity}
+          selectedType={selectedType}
+          selectedDate={selectedDate}
+          fromDate={fromDate}
+          toDate={toDate}
+          searchQuery={urlQuery}
+          onClearCity={() => updateParams({ city: null, event: null })}
+          onClearType={() => updateParams({ type: null, event: null })}
+          onClearDate={() => updateParams({ date: null, from: null, to: null, event: null })}
+          onClearSearch={() => {
+            setSearchDraft(null);
+            updateParams({ q: null, event: null });
+          }}
+          onSelectEvent={(ev) => {
+            setOpenPopover(null);
+            updateParams({ event: ev.slug });
+          }}
+          onCloseDetail={() => updateParams({ event: null })}
+          onSelectArtist={(artist) => {
+            setSearchInput(artist);
+            updateParams({ q: artist, event: null });
+          }}
+          onHoverEvent={setHoveredEventId}
+          locale={locale}
+          t={t}
+        />
 
-      {/* Skeuomorphic Chrome + Crimson LED Arcade Coin-Slot Widget */}
-      <ArcadeCoinSlot onClick={() => setSubmitOpen(true)} t={t} />
+        {/* Arcade-cabinet coin slot (bottom-right) */}
+        <ArcadeCoinSlot
+          onClick={() => setSubmitOpen(true)}
+          t={t}
+          className="fixed right-3 bottom-0 z-20 hidden sm:right-5 sm:block"
+        />
+      </div>
 
       {/* Community Submission Modal */}
       <SubmitEventModal
@@ -282,6 +353,22 @@ export function MapExplorer() {
         locale={locale}
         t={t}
       />
+
+      {/* First-visit intro loader + landing hero, in front of the live map */}
+      {entryStage === 'pending' && (
+        <div className="lumio-entry-boot fixed inset-0 z-[60] bg-[#050505]" aria-hidden="true" />
+      )}
+      {entryStage === 'intro' && (
+        <EntrySequence
+          key={entryKey}
+          startAt="intro"
+          locale={locale}
+          onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
+          t={t}
+          posters={entryPosters}
+          onEnter={handleEnter}
+        />
+      )}
     </main>
   );
 }

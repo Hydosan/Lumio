@@ -119,6 +119,24 @@ export interface Messages {
     skipToForm: string;
     platforms: Record<'damai' | 'maoyan' | 'showstart' | 'xiaohongshu' | 'wechat' | 'other', string>;
   };
+  landing: {
+    loading: string;
+    skip: string;
+    taglineTop: string;
+    taglineBottom: string;
+    regionTop: string;
+    regionBottom: string;
+    headlineTop: string;
+    headlineBottom: string;
+    enterMap: string;
+    navMap: string;
+    navShows: string;
+    navCities: string;
+    navSubmit: string;
+    coinScreen: string;
+    replayIntro: string;
+    micHint: string;
+  };
 }
 
 export const MESSAGES: Record<Locale, Messages> = {
@@ -253,6 +271,24 @@ export const MESSAGES: Record<Locale, Messages> = {
         other: '其他 / 地下海报',
       },
     },
+    landing: {
+      loading: 'LOADING...',
+      skip: '跳过...',
+      taglineTop: '今晚，',
+      taglineBottom: '说唱就在现场。',
+      regionTop: '/ 来自地下，',
+      regionBottom: '遍布全国。/',
+      headlineTop: '找到你的',
+      headlineBottom: '下一场现场',
+      enterMap: '进入地图',
+      navMap: '演出地图',
+      navShows: '近期演出',
+      navCities: '城市',
+      navSubmit: '投稿',
+      coinScreen: '投币 提交 你的演出',
+      replayIntro: '重播开场',
+      micHint: '点一下麦克风',
+    },
   },
   en: {
     brand: {
@@ -384,6 +420,24 @@ export const MESSAGES: Record<Locale, Messages> = {
         wechat: 'WECHAT (公众号)',
         other: 'OTHER / FLYER',
       },
+    },
+    landing: {
+      loading: 'LOADING...',
+      skip: 'Skip...',
+      taglineTop: "It's showtime",
+      taglineBottom: 'across China.',
+      regionTop: '/ From the',
+      regionBottom: 'underground up./',
+      headlineTop: 'Find your',
+      headlineBottom: 'next live show',
+      enterMap: 'ENTER MAP',
+      navMap: 'MAP',
+      navShows: 'SHOWS',
+      navCities: 'CITIES',
+      navSubmit: 'SUBMIT',
+      coinScreen: 'INSERT COIN TO SUBMIT A SHOW',
+      replayIntro: 'Replay intro',
+      micHint: 'Tap the mic',
     },
   },
 };

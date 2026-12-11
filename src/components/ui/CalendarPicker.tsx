@@ -214,7 +214,7 @@ export function CalendarPicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel}
-        className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-none border-b bg-transparent text-left font-mono text-xs text-[var(--surface-ink)] focus-visible:outline-2 focus-visible:outline-[#E51919] ${
+        className={`flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-none border-b bg-transparent text-left text-xs text-[var(--surface-ink)] focus-visible:outline-2 focus-visible:outline-[#E51919] ${
           variant === 'strong'
             ? 'border-[var(--surface-border)]'
             : 'border-[var(--surface-border-subtle)] hover:border-[var(--surface-border)]'
@@ -247,7 +247,7 @@ export function CalendarPicker({
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-              <span className="font-mono text-xs font-bold tracking-[0.08em] uppercase tabular-nums">
+              <span className="text-xs font-semibold uppercase tabular-nums">
                 {monthLabel}
               </span>
               <button
@@ -265,7 +265,7 @@ export function CalendarPicker({
               {WEEKDAYS[locale].map((label) => (
                 <span
                   key={label}
-                  className="text-center font-mono text-[10px] font-semibold text-[var(--surface-muted)]"
+                  className="text-center text-[10px] font-semibold text-[var(--surface-muted)]"
                 >
                   {label}
                 </span>
@@ -286,9 +286,9 @@ export function CalendarPicker({
                     aria-pressed={selected}
                     aria-label={cell.key}
                     onClick={() => selectDay(cell.key)}
-                    className={`h-8 w-full rounded-none font-mono text-[11px] tabular-nums ${
+                    className={`h-8 w-full rounded-none text-[11px] tabular-nums ${
                       selected
-                        ? 'cursor-pointer bg-[var(--surface-invert-bg)] font-bold text-[var(--surface-invert-ink)]'
+                        ? 'cursor-pointer bg-[var(--surface-invert-bg)] font-semibold text-[var(--surface-invert-ink)]'
                         : disabled
                           ? 'cursor-not-allowed opacity-25'
                           : 'cursor-pointer hover:bg-[var(--surface-muted-fill)]'
@@ -305,7 +305,7 @@ export function CalendarPicker({
             {/* Optional time-of-day selector */}
             {withTime && (
               <div className="mt-3 space-y-2 border-t border-[var(--surface-border-subtle)] pt-3">
-                <div className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+                <div className="text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                   / {locale === 'zh' ? '时间' : 'TIME'} /
                 </div>
                 <div className="grid grid-cols-8 gap-1">
@@ -315,9 +315,9 @@ export function CalendarPicker({
                       type="button"
                       onClick={() => selectTime(hour, selectedMinute || 0)}
                       aria-pressed={selectedHour === hour}
-                      className={`h-6 cursor-pointer rounded-none border font-mono text-[10px] tabular-nums ${
+                      className={`h-6 cursor-pointer rounded-none border text-[10px] tabular-nums ${
                         selectedHour === hour
-                          ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] font-bold text-[var(--surface-invert-ink)]'
+                          ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] font-semibold text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] hover:border-[var(--surface-border)]'
                       }`}
                     >
@@ -332,9 +332,9 @@ export function CalendarPicker({
                       type="button"
                       onClick={() => selectTime(selectedHour ?? 20, minute)}
                       aria-pressed={selectedMinute === minute}
-                      className={`h-6 cursor-pointer rounded-none border font-mono text-[10px] tabular-nums ${
+                      className={`h-6 cursor-pointer rounded-none border text-[10px] tabular-nums ${
                         selectedMinute === minute
-                          ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] font-bold text-[var(--surface-invert-ink)]'
+                          ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] font-semibold text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] hover:border-[var(--surface-border)]'
                       }`}
                     >
@@ -353,7 +353,7 @@ export function CalendarPicker({
                   onChange('');
                   setOpen(false);
                 }}
-                className="cursor-pointer rounded-none border border-[var(--surface-border-subtle)] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] uppercase hover:border-[#E51919] hover:text-[#E51919]"
+                className="cursor-pointer rounded-none border border-[var(--surface-border-subtle)] px-2.5 py-1 text-[10px] font-semibold uppercase hover:border-[#E51919] hover:text-[#E51919]"
               >
                 {locale === 'zh' ? '清除' : 'CLEAR'}
               </button>
@@ -366,7 +366,7 @@ export function CalendarPicker({
                     if (today) setView({ y: today.y, m: today.m });
                     selectDay(todayKey);
                   }}
-                  className="cursor-pointer rounded-none border border-[var(--surface-border)] px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)] disabled:cursor-not-allowed disabled:opacity-30"
+                  className="cursor-pointer rounded-none border border-[var(--surface-border)] px-2.5 py-1 text-[10px] font-semibold uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)] disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   {locale === 'zh' ? '今天' : 'TODAY'}
                 </button>
@@ -374,7 +374,7 @@ export function CalendarPicker({
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
-                    className="cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-3 py-1 font-mono text-[10px] font-bold tracking-[0.08em] text-[var(--surface-invert-ink)] uppercase hover:opacity-85"
+                    className="cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-3 py-1 text-[10px] font-semibold text-[var(--surface-invert-ink)] uppercase hover:opacity-85"
                   >
                     {locale === 'zh' ? '确定' : 'OK'}
                   </button>

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
-import { Geist_Mono, Inter, Pixelify_Sans } from 'next/font/google';
+import { Geist_Mono, Inter_Tight, Pixelify_Sans } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({
+// Clean grotesk in the Neue Montreal family of feel: medium weight, tight, mixed case.
+const interTight = Inter_Tight({
   variable: '--font-display',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '500', '600'],
 });
 
 const geistMono = Geist_Mono({
@@ -35,9 +36,17 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="zh-CN"
-      className={`${inter.variable} ${geistMono.variable} ${pixelifySans.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${interTight.variable} ${geistMono.variable} ${pixelifySans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#E2E2E2] text-[#161616] selection:bg-[#E51919] selection:text-[#EFEFEF]">
+        {/* Before first paint: returning visitors skip the intro placeholder (no black flash). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('lumio:entry-seen'))document.documentElement.setAttribute('data-lumio-seen','')}catch(e){}",
+          }}
+        />
         {children}
       </body>
     </html>

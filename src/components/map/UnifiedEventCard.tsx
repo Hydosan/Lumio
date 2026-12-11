@@ -17,6 +17,7 @@ import {
   formatPriceRange,
 } from './formatters';
 import { PosterFrame } from './PosterFrame';
+import { RollText } from '../ui/RollText';
 
 interface UnifiedEventCardProps {
   events: EventListItem[];
@@ -191,7 +192,7 @@ export function UnifiedEventCard({
           onClick={() => setCollapsed(false)}
           aria-expanded={false}
           aria-label={t.list.expand}
-          className="inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] px-3 text-[var(--surface-ink)] backdrop-blur-md transition-colors hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+          className="group inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] px-3 text-[var(--surface-ink)] backdrop-blur-md transition-colors duration-200 hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
         >
           {previewAvatars.length > 0 && (
             <span className="flex gap-1">
@@ -209,8 +210,10 @@ export function UnifiedEventCard({
               })}
             </span>
           )}
-          <span className="text-xs font-semibold tracking-tight">① {t.list.kicker}</span>
-          <span className="border border-[#E51919] bg-[#E51919] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#EFEFEF] tabular-nums">
+          <span className="text-[20px] leading-none font-medium tracking-[-0.02em]">
+            <RollText>① {t.list.kicker}</RollText>
+          </span>
+          <span className="bg-[#E51919] px-1.5 py-0.5 text-[11px] font-medium text-[#EFEFEF] tabular-nums">
             {events.length}
           </span>
           <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -228,7 +231,7 @@ export function UnifiedEventCard({
         className="rr-detail-tilt pointer-events-auto fixed inset-x-3 bottom-3 z-30 flex max-h-[78dvh] flex-col overflow-hidden rounded-none border border-[#EFEFEF]/30 bg-[#161616] text-[#EFEFEF] shadow-[0_24px_60px_rgba(0,0,0,0.65)] sm:inset-x-auto sm:bottom-6 sm:left-6 sm:max-h-[min(560px,74dvh)] sm:w-[min(720px,calc(100vw-48px))]"
       >
         {/* Top Metadata Slash Strip */}
-        <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#EFEFEF]/18 px-3.5 font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+        <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[#EFEFEF]/18 px-3.5 text-[10px] text-[#999999] uppercase">
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
             <span
               className={`inline-flex shrink-0 items-center border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${EVENT_TYPE_TOKENS[selectedEvent.eventType].pillClass}`}
@@ -271,61 +274,61 @@ export function UnifiedEventCard({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
             <div className="rr-detail-fade min-h-0 flex-1 space-y-3.5 overflow-x-hidden overflow-y-auto p-4 pb-8">
               <div className="min-w-0">
-                <h2 className="break-words text-base font-bold leading-snug tracking-tight text-[#EFEFEF] uppercase sm:text-lg">
+                <h2 className="break-words text-base font-semibold leading-snug tracking-tight text-[#EFEFEF] uppercase sm:text-lg">
                   {selectedEvent.title}
                 </h2>
               </div>
 
               <dl className="grid grid-cols-1 gap-2.5 border-t border-[#EFEFEF]/15 pt-3 sm:grid-cols-2 sm:gap-3">
                 <div className="min-w-0">
-                  <dt className="font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <dt className="text-[10px] text-[#999999] uppercase">
                     {t.drawer.dateTimeLabel}
                   </dt>
-                  <dd className="mt-1 break-words font-mono text-xs font-semibold text-[#EFEFEF] tabular-nums">
+                  <dd className="mt-1 break-words text-xs font-semibold text-[#EFEFEF] tabular-nums">
                     {formatCstDateTime(selectedEvent.startTime, locale)}
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <dt className="text-[10px] text-[#999999] uppercase">
                     {t.drawer.venueLabel}
                   </dt>
-                  <dd className="mt-1 break-words font-mono text-xs font-semibold text-[#EFEFEF]">
+                  <dd className="mt-1 break-words text-xs font-semibold text-[#EFEFEF]">
                     {locale === 'zh' ? selectedEvent.cityZh : selectedEvent.cityEn} ·{' '}
                     {selectedEvent.venueName}
                   </dd>
                   {selectedEvent.address && (
-                    <dd className="mt-0.5 break-words font-mono text-[10px] leading-snug text-[#999999]">
+                    <dd className="mt-0.5 break-words text-[10px] leading-snug text-[#999999]">
                       {selectedEvent.address}
                     </dd>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <dt className="font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <dt className="text-[10px] text-[#999999] uppercase">
                     {t.drawer.admissionLabel}
                   </dt>
-                  <dd className="mt-1 break-words font-mono text-sm font-bold text-[#EFEFEF] tabular-nums">
+                  <dd className="mt-1 break-words text-sm font-semibold text-[#EFEFEF] tabular-nums">
                     {formatPriceRange(selectedEvent.priceMin, selectedEvent.priceMax, t, locale)}
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <dt className="text-[10px] text-[#999999] uppercase">
                     {t.drawer.serialLabel}
                   </dt>
-                  <dd className="mt-1 break-words font-mono text-xs text-[#999999]">
+                  <dd className="mt-1 break-words text-xs text-[#999999]">
                     {buildTicketSerial(selectedEvent)}
                   </dd>
                 </div>
               </dl>
 
               {selectedEvent.coordPrecision === 'city_fallback' && (
-                <p className="break-words border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 font-mono text-[10px] text-amber-200 uppercase">
+                <p className="break-words border border-amber-400/35 bg-amber-400/10 px-2.5 py-1.5 text-[10px] text-amber-200 uppercase">
                   {t.drawer.coordNoteCityFallback}
                 </p>
               )}
 
               {selectedEvent.artists.length > 0 && (
                 <div className="min-w-0">
-                  <div className="font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <div className="text-[10px] text-[#999999] uppercase">
                     / {t.drawer.artists} /
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -334,7 +337,7 @@ export function UnifiedEventCard({
                         key={artist}
                         type="button"
                         onClick={() => onSelectArtist(artist)}
-                        className="max-w-full cursor-pointer break-words rounded-none border border-[#EFEFEF]/25 px-2 py-0.5 text-left font-mono text-[11px] font-medium text-[#EFEFEF] uppercase transition-colors hover:border-[#EFEFEF] hover:bg-[#EFEFEF] hover:text-[#161616]"
+                        className="max-w-full cursor-pointer break-words rounded-none border border-[#EFEFEF]/25 px-2 py-0.5 text-left text-[11px] font-medium text-[#EFEFEF] uppercase transition-colors hover:border-[#EFEFEF] hover:bg-[#EFEFEF] hover:text-[#161616]"
                       >
                         {artist}
                       </button>
@@ -345,7 +348,7 @@ export function UnifiedEventCard({
 
               {relatedAtVenue.length > 0 && (
                 <div className="min-w-0 border-t border-[#EFEFEF]/15 pt-2.5">
-                  <div className="mb-1.5 font-mono text-[10px] tracking-[0.12em] text-[#999999] uppercase">
+                  <div className="mb-1.5 text-[10px] text-[#999999] uppercase">
                     / {t.drawer.moreAtVenue} /
                   </div>
                   <div className="space-y-1">
@@ -354,7 +357,7 @@ export function UnifiedEventCard({
                         key={item.id}
                         type="button"
                         onClick={() => onSelectEvent(item)}
-                        className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden border border-[#EFEFEF]/15 px-2.5 py-1.5 text-left font-mono text-[11px] transition-colors hover:border-[#EFEFEF]/60"
+                        className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 overflow-hidden border border-[#EFEFEF]/15 px-2.5 py-1.5 text-left text-[11px] transition-colors hover:border-[#EFEFEF]/60"
                       >
                         <span className="min-w-0 flex-1 truncate font-medium text-[#EFEFEF] uppercase">
                           {item.title}
@@ -375,7 +378,7 @@ export function UnifiedEventCard({
                 href={`https://uri.amap.com/marker?position=${selectedEvent.lng},${selectedEvent.lat}&name=${encodeURIComponent(selectedEvent.venueName)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap border border-[#EFEFEF]/30 px-2.5 font-mono text-[11px] font-medium text-[#EFEFEF] uppercase transition-colors hover:border-[#EFEFEF]"
+                className="inline-flex h-8 shrink-0 items-center justify-center gap-1 whitespace-nowrap border border-[#EFEFEF]/30 px-2.5 text-[11px] font-medium text-[#EFEFEF] uppercase transition-colors hover:border-[#EFEFEF]"
               >
                 <Navigation className="h-3 w-3" aria-hidden="true" />
                 <span>{t.drawer.openInAmap}</span>
@@ -386,14 +389,14 @@ export function UnifiedEventCard({
                   href={selectedEvent.ticketUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-8 min-w-[120px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap border border-[#EFEFEF] bg-[#EFEFEF] px-3 font-mono text-[11px] font-bold text-[#161616] uppercase transition-opacity hover:opacity-85"
+                  className="inline-flex h-8 min-w-[120px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap border border-[#EFEFEF] bg-[#EFEFEF] px-3 text-[11px] font-semibold text-[#161616] uppercase transition-opacity hover:opacity-85"
                 >
                   <Ticket className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{isXhs ? t.list.viewPost : t.drawer.getTickets}</span>
                   <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </a>
               ) : (
-                <span className="inline-flex h-8 min-w-[100px] flex-1 items-center justify-center whitespace-nowrap border border-[#EFEFEF]/15 px-2 font-mono text-[11px] text-[#999999] uppercase">
+                <span className="inline-flex h-8 min-w-[100px] flex-1 items-center justify-center whitespace-nowrap border border-[#EFEFEF]/15 px-2 text-[11px] text-[#999999] uppercase">
                   {t.drawer.noTicketLink}
                 </span>
               )}
@@ -404,7 +407,7 @@ export function UnifiedEventCard({
                   setCollapsed(false);
                   onCloseDetail();
                 }}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap border border-[#EFEFEF] bg-transparent px-3 font-mono text-[11px] font-semibold tracking-[0.06em] text-[#EFEFEF] uppercase transition-colors hover:bg-[#EFEFEF] hover:text-[#161616]"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap border border-[#EFEFEF] bg-transparent px-3 text-[11px] font-semibold text-[#EFEFEF] uppercase transition-colors hover:bg-[#EFEFEF] hover:text-[#161616]"
               >
                 {t.drawer.backLabel}
               </button>
@@ -422,12 +425,12 @@ export function UnifiedEventCard({
       className="pointer-events-auto fixed bottom-3 left-3 right-3 z-20 flex max-h-[54dvh] flex-col overflow-hidden rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-xl sm:bottom-5 sm:left-5 sm:right-auto sm:max-h-[68dvh] sm:w-[392px]"
     >
       {/* Sharp Roster Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--surface-border-subtle)] px-3.5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold tracking-tight">
+      <div className="flex shrink-0 items-end justify-between border-b border-[var(--surface-border-subtle)] px-3.5 pt-3 pb-2.5">
+        <div className="flex items-end gap-2">
+          <h2 className="text-[28px] leading-[0.95] font-medium tracking-[-0.03em]">
             ① {t.list.kicker}
           </h2>
-          <span className="border border-[#E51919] bg-[#E51919] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#EFEFEF] tabular-nums">
+          <span className="mb-1 bg-[#E51919] px-1.5 py-0.5 text-[11px] font-medium text-[#EFEFEF] tabular-nums">
             {events.length}
           </span>
         </div>
@@ -451,7 +454,7 @@ export function UnifiedEventCard({
               key={chip.key}
               type="button"
               onClick={chip.onClear}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-[var(--surface-border)] bg-[var(--surface-muted-fill)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase transition-colors hover:border-[#E51919] hover:text-[#E51919]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-none border border-[var(--surface-border)] bg-[var(--surface-muted-fill)] px-2 py-0.5 text-[10px] font-semibold uppercase transition-colors hover:border-[#E51919] hover:text-[#E51919]"
             >
               <span>{chip.label}</span>
               <X className="h-3 w-3" aria-hidden="true" />
@@ -473,15 +476,15 @@ export function UnifiedEventCard({
             ))}
           </div>
         ) : !dbConfigured ? (
-          <div className="border border-[var(--surface-border-subtle)] bg-[var(--surface-muted-fill)] p-4 font-mono text-xs">
-            <div className="font-bold uppercase">{t.list.emptyDbTitle}</div>
+          <div className="border border-[var(--surface-border-subtle)] bg-[var(--surface-muted-fill)] p-4 text-xs">
+            <div className="font-semibold uppercase">{t.list.emptyDbTitle}</div>
             <p className="mt-1 leading-relaxed text-[var(--surface-secondary)]">
               {t.list.emptyDbBody}
             </p>
           </div>
         ) : events.length === 0 ? (
-          <div className="border border-[var(--surface-border-subtle)] bg-[var(--surface-muted-fill)] p-4 font-mono text-xs">
-            <div className="font-bold uppercase">{t.list.emptyTitle}</div>
+          <div className="border border-[var(--surface-border-subtle)] bg-[var(--surface-muted-fill)] p-4 text-xs">
+            <div className="font-semibold uppercase">{t.list.emptyTitle}</div>
             <p className="mt-1 leading-relaxed text-[var(--surface-secondary)]">
               {t.list.emptyBody}
             </p>
@@ -526,7 +529,7 @@ export function UnifiedEventCard({
                     />
                   </div>
 
-                  <div className="mt-1.5 flex items-center justify-between gap-1 font-mono text-[10px] font-semibold uppercase tabular-nums">
+                  <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tabular-nums">
                     <span className="shrink-0 text-[#E51919]">
                       {formatEditorialDate(ev.startTime, locale)}
                     </span>
@@ -534,10 +537,10 @@ export function UnifiedEventCard({
                       {locale === 'zh' ? ev.cityZh : ev.cityEn}
                     </span>
                   </div>
-                  <div className="mt-0.5 line-clamp-1 font-mono text-[11px] font-semibold uppercase text-[var(--surface-ink)] group-hover:underline">
+                  <div className="mt-0.5 line-clamp-1 text-[11px] font-semibold uppercase text-[var(--surface-ink)] group-hover:underline">
                     {ev.title}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between gap-1 font-mono text-[10px] text-[var(--surface-muted)] uppercase">
+                  <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] text-[var(--surface-muted)] uppercase">
                     <span className="truncate">{ev.venueName}</span>
                     <span className="shrink-0 tabular-nums">
                       {formatPriceRange(ev.priceMin, ev.priceMax, t, locale)}

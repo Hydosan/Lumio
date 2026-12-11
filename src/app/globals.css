@@ -275,6 +275,272 @@ input[type="search"]::-webkit-search-decoration {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Entry sequence (intro loader + landing hero)                               */
+/* -------------------------------------------------------------------------- */
+
+/* Placeholder shown before the client decides intro vs. map; hidden before
+   first paint for returning visitors by the inline script in layout.tsx. */
+html[data-lumio-seen] .lumio-entry-boot {
+  display: none;
+}
+
+/* Soft studio-paper backdrop: light falloff, faint fibres and dust specks */
+.rr-paper {
+  background-color: #e4e4e4;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.12) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg fill='%23161616'%3E%3Ccircle cx='37' cy='61' r='1.1' opacity='.35'/%3E%3Ccircle cx='211' cy='23' r='.8' opacity='.3'/%3E%3Ccircle cx='388' cy='140' r='1.4' opacity='.28'/%3E%3Ccircle cx='97' cy='301' r='.9' opacity='.4'/%3E%3Ccircle cx='260' cy='212' r='1.8' opacity='.18'/%3E%3Ccircle cx='330' cy='370' r='1' opacity='.33'/%3E%3Ccircle cx='150' cy='170' r='.7' opacity='.35'/%3E%3Ccircle cx='18' cy='398' r='1.2' opacity='.25'/%3E%3Cellipse cx='300' cy='88' rx='2.4' ry='1.2' opacity='.16'/%3E%3Cellipse cx='60' cy='210' rx='1.8' ry='2.6' opacity='.12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: auto, auto, 420px 420px;
+}
+
+.rr-grain-strong {
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+}
+
+.lumio-entry .rr-grain {
+  z-index: 6;
+}
+
+/* Custom pixel cursors (arrow + pointing hand), crimson-outlined */
+.rr-cursor,
+.rr-cursor * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='28' viewBox='0 0 11 14' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='9' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='12' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='13' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='13' width='1' height='1' fill='%23161616'/%3E%3C/svg%3E") 0 0, default;
+}
+
+.rr-cursor :is(a, button, [role='button'], label),
+.rr-cursor :is(a, button, [role='button'], label) * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26' viewBox='0 0 12 13' shape-rendering='crispEdges'%3E%3Crect x='4' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='8' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='9' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='10' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='9' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='12' width='1' height='1' fill='%23161616'/%3E%3C/svg%3E") 9 0, pointer;
+}
+
+.rr-cursor :is(input, textarea) {
+  cursor: text;
+}
+
+/* Hover roll: label slides up, its twin rolls in from below */
+.rr-roll-a,
+.rr-roll-b {
+  transition: transform 420ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.group:hover .rr-roll-a,
+.group:focus-visible .rr-roll-a {
+  transform: translateY(-100%);
+}
+
+.group:hover .rr-roll-b,
+.group:focus-visible .rr-roll-b {
+  transform: translateY(-100%);
+}
+
+/* Outlined button that floods with ink on hover */
+.rr-btn {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.rr-btn:hover,
+.rr-btn:focus-visible {
+  background-color: #161616;
+  color: #efefef;
+}
+
+.rr-btn-light:hover,
+.rr-btn-light:focus-visible {
+  background-color: #efefef;
+  color: #161616;
+}
+
+/* Menu word: an ink block wipes in behind it and the label flips to paper */
+.rr-nav-item {
+  transition: color 0ms linear 120ms;
+}
+
+.rr-nav-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #161616;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 380ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.rr-nav-item:hover::before,
+.rr-nav-item:focus-visible::before {
+  transform: scaleX(1);
+}
+
+.rr-nav-item:hover,
+.rr-nav-item:focus-visible {
+  color: #efefef;
+}
+
+@media (max-width: 639px) {
+  .rr-nav-item::before {
+    background: #e51919;
+  }
+}
+
+@media (min-width: 640px) {
+  .rr-nav-item {
+    padding-right: clamp(1rem, 9vw, 9rem);
+  }
+}
+
+/* Staggered reveals */
+@keyframes rrRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rrLine {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.rr-rise {
+  animation: rrRise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rr-line {
+  animation: rrLine 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Black intro screen wipes upward to reveal the paper landing */
+@keyframes rrWipeUp {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes rrFlash {
+  0% {
+    background-color: #050505;
+  }
+  12% {
+    background-color: #efefef;
+  }
+  100% {
+    background-color: #050505;
+  }
+}
+
+.rr-intro-out {
+  animation:
+    rrFlash 380ms ease-out both,
+    rrWipeUp 900ms cubic-bezier(0.76, 0, 0.24, 1) 120ms both;
+}
+
+/* Whole entry overlay wipes up into the live map */
+.rr-entry-out {
+  animation: rrWipeUp 760ms cubic-bezier(0.76, 0, 0.24, 1) 380ms both;
+}
+
+@keyframes rrBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.rr-blink {
+  animation: rrBlink 900ms steps(1) infinite;
+}
+
+@keyframes rrHint {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+
+.rr-hint {
+  opacity: 0;
+  animation:
+    rrRise 600ms ease 2400ms forwards,
+    rrHint 1.4s ease-in-out 3000ms infinite;
+}
+
+/* Arcade CRT */
+.rr-crt {
+  box-shadow:
+    inset 0 0 18px rgba(255, 30, 30, 0.35),
+    inset 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.rr-crt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px);
+  z-index: 2;
+}
+
+.rr-crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 30% 18%, rgba(255, 255, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  z-index: 3;
+}
+
+@keyframes rrFlicker {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.55;
+  }
+  95% {
+    opacity: 0.9;
+  }
+  96% {
+    opacity: 0.4;
+  }
+}
+
+.rr-crt-flicker {
+  display: inline-block;
+  animation: rrFlicker 4.2s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-blink,
+  .rr-crt-flicker {
+    animation: none;
+  }
+}
+
 /* Razor-sharp Mapbox GL JS controls matching Rebellion paper/ink surface */
 .mapboxgl-ctrl-group {
   background-color: var(--surface-panel) !important;
