@@ -7,6 +7,7 @@ import { CHINA_CITIES } from '@/lib/cities';
 import type { VenueSearchItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
+import { RebellionSelect } from '../ui/RebellionSelect';
 
 interface SubmitEventModalProps {
   open: boolean;
@@ -235,33 +236,34 @@ export function SubmitEventModal({
                 <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
                   {t.submit.eventType}
                 </label>
-                <select
+                <RebellionSelect<EventType>
                   value={eventType}
-                  onChange={(e) => setEventType(e.target.value as EventType)}
-                  className="h-9 w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-[var(--surface-bg)] font-mono text-xs text-[var(--surface-ink)] focus:border-[var(--surface-border)] focus:outline-none"
-                >
-                  <option value="livehouse">{t.filters.livehouse}</option>
-                  <option value="concert">{t.filters.concert}</option>
-                  <option value="festival">{t.filters.festival}</option>
-                </select>
+                  onChange={setEventType}
+                  locale={locale}
+                  ariaLabel={t.submit.eventType}
+                  options={[
+                    { value: 'livehouse', label: t.filters.livehouse },
+                    { value: 'concert', label: t.filters.concert },
+                    { value: 'festival', label: t.filters.festival },
+                  ]}
+                />
               </div>
               <div>
                 <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
                   {t.submit.platform}
                 </label>
-                <select
+                <RebellionSelect<SourcePlatform>
                   value={sourcePlatform}
-                  onChange={(e) => setSourcePlatform(e.target.value as SourcePlatform)}
-                  className="h-9 w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-[var(--surface-bg)] font-mono text-xs text-[var(--surface-ink)] focus:border-[var(--surface-border)] focus:outline-none"
-                >
-                  {(['damai', 'maoyan', 'showstart', 'xiaohongshu', 'wechat', 'other'] as const).map(
-                    (p) => (
-                      <option key={p} value={p}>
-                        {t.submit.platforms[p]}
-                      </option>
-                    ),
-                  )}
-                </select>
+                  onChange={setSourcePlatform}
+                  locale={locale}
+                  ariaLabel={t.submit.platform}
+                  options={(
+                    ['damai', 'maoyan', 'showstart', 'xiaohongshu', 'wechat', 'other'] as const
+                  ).map((p) => ({
+                    value: p,
+                    label: t.submit.platforms[p],
+                  }))}
+                />
               </div>
             </div>
 
@@ -270,17 +272,20 @@ export function SubmitEventModal({
                 <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
                   {t.submit.city}
                 </label>
-                <select
+                <RebellionSelect
                   value={cityZh}
-                  onChange={(e) => setCityOverride(e.target.value)}
-                  className="h-9 w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-[var(--surface-bg)] font-mono text-xs text-[var(--surface-ink)] focus:border-[var(--surface-border)] focus:outline-none"
-                >
-                  {CHINA_CITIES.map((c) => (
-                    <option key={c.cityZh} value={c.cityZh}>
-                      {locale === 'zh' ? `${c.cityZh} (${c.cityEn})` : `${c.cityEn} (${c.cityZh})`}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(next) => setCityOverride(next)}
+                  locale={locale}
+                  ariaLabel={t.submit.city}
+                  searchable
+                  searchPlaceholder={locale === 'zh' ? '搜索城市...' : 'Search city...'}
+                  options={CHINA_CITIES.map((c) => ({
+                    value: c.cityZh,
+                    label:
+                      locale === 'zh' ? `${c.cityZh} (${c.cityEn})` : `${c.cityEn} (${c.cityZh})`,
+                    searchText: `${c.cityZh} ${c.cityEn}`,
+                  }))}
+                />
               </div>
 
               <div>

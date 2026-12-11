@@ -39,6 +39,11 @@ export interface Messages {
     livehouse: string;
     concert: string;
     festival: string;
+    priceLabel: string;
+    allPrices: string;
+    freePrice: string;
+    under150: string;
+    under300: string;
     clearAll: string;
     dateLabel: string;
     typeLabel: string;
@@ -61,8 +66,16 @@ export interface Messages {
     viewPost: string;
     collapse: string;
     expand: string;
+    tabAll: string;
+    tabInView: string;
+    tabSaved: string;
+    locateMe: string;
+    tonightBadge: string;
     emptyTitle: string;
     emptyBody: string;
+    emptySavedTitle: string;
+    emptySavedBody: string;
+    emptyInViewBody: string;
     emptyDbTitle: string;
     emptyDbBody: string;
     priceTbd: string;
@@ -81,6 +94,13 @@ export interface Messages {
     noTicketLink: string;
     moreAtVenue: string;
     coordNoteCityFallback: string;
+    share: string;
+    copied: string;
+    addToCalendar: string;
+    saveShow: string;
+    savedShow: string;
+    venueLineup: string;
+    tourRouteActive: string;
   };
   submit: {
     title: string;
@@ -166,6 +186,11 @@ export const MESSAGES: Record<Locale, Messages> = {
       livehouse: 'Livehouse',
       concert: '演唱会',
       festival: '音乐节',
+      priceLabel: '票价',
+      allPrices: '不限',
+      freePrice: '免费',
+      under150: '≤¥150',
+      under300: '≤¥300',
       clearAll: '重置全部',
       dateLabel: '时间',
       typeLabel: '类型',
@@ -188,8 +213,16 @@ export const MESSAGES: Record<Locale, Messages> = {
       viewPost: '小红书原帖',
       collapse: '收起卡片',
       expand: '展开卡片',
+      tabAll: '全部',
+      tabInView: '视野内',
+      tabSaved: '★ 收藏',
+      locateMe: '附近',
+      tonightBadge: '今晚',
       emptyTitle: '暂无符合条件的演出',
       emptyBody: '试试调整日期或城市筛选，或在设置中提交大麦/小红书/地下演出。',
+      emptySavedTitle: '暂无收藏演出',
+      emptySavedBody: '点击任意演出详情中的 ★ 即可收藏到此处。',
+      emptyInViewBody: '当前地图视野内暂无演出，缩放或拖动地图查看更多。',
       emptyDbTitle: '等待数据库连接',
       emptyDbBody: '请先配置 DATABASE_URL 并运行同步任务以拉取真实演出。',
       priceTbd: '待定',
@@ -208,6 +241,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       noTicketLink: '暂无链接',
       moreAtVenue: '同场馆近期演出',
       coordNoteCityFallback: '暂未匹配精确场馆坐标，当前落点位于城市中心。',
+      share: '分享',
+      copied: '已复制',
+      addToCalendar: '.ICS 日历',
+      saveShow: '收藏',
+      savedShow: '已收藏',
+      venueLineup: '同场馆场次',
+      tourRouteActive: '巡演路线已连线',
     },
     submit: {
       title: '提交说唱演出',
@@ -298,6 +338,11 @@ export const MESSAGES: Record<Locale, Messages> = {
       livehouse: 'LIVEHOUSE',
       concert: 'CONCERT',
       festival: 'FESTIVAL',
+      priceLabel: 'PRICE',
+      allPrices: 'ALL',
+      freePrice: 'FREE',
+      under150: '≤¥150',
+      under300: '≤¥300',
       clearAll: 'RESET ALL',
       dateLabel: 'DATE',
       typeLabel: 'TYPE',
@@ -320,8 +365,16 @@ export const MESSAGES: Record<Locale, Messages> = {
       viewPost: 'VIEW POST',
       collapse: 'COLLAPSE',
       expand: 'EXPAND',
+      tabAll: 'ALL',
+      tabInView: 'IN VIEW',
+      tabSaved: '★ SAVED',
+      locateMe: 'LOCATE ME',
+      tonightBadge: 'TONIGHT',
       emptyTitle: 'NO MATCHING SHOWS',
       emptyBody: 'Adjust filters or submit a Damai / Xiaohongshu / underground flyer from Settings.',
+      emptySavedTitle: 'NO SAVED SHOWS',
+      emptySavedBody: 'Tap ★ in any show detail card to bookmark it here.',
+      emptyInViewBody: 'Pan or zoom out on the map to bring more live shows into view.',
       emptyDbTitle: 'DATABASE REQUIRED',
       emptyDbBody: 'Configure DATABASE_URL and run the sync pipeline first.',
       priceTbd: 'TBD',
@@ -340,6 +393,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       noTicketLink: 'NO LINK',
       moreAtVenue: 'MORE AT THIS VENUE',
       coordNoteCityFallback: 'Exact venue coordinates unavailable; pinned at city centroid.',
+      share: 'SHARE',
+      copied: 'COPIED',
+      addToCalendar: 'ADD .ICS',
+      saveShow: 'SAVE',
+      savedShow: 'SAVED',
+      venueLineup: 'VENUE LINEUP',
+      tourRouteActive: 'TOUR ROUTE PLOTTED',
     },
     submit: {
       title: 'SUBMIT A RAP SHOW',

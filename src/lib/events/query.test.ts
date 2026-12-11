@@ -36,9 +36,12 @@ describe('events query & CST date windows', () => {
     expect(normalizeCityFilter('chengdu')).toBe('成都');
     expect(normalizeCityFilter('全国')).toBeNull();
 
-    const parsed = eventsQuerySchema.parse({ type: 'livehouse', date: 'weekend' });
+    const parsed = eventsQuerySchema.parse({ type: 'livehouse', date: 'weekend', price: '150' });
     expect(parsed.type).toBe('livehouse');
     expect(parsed.date).toBe('weekend');
+    expect(parsed.price).toBe('150');
+    expect(eventsQuerySchema.parse({}).price).toBe('all');
+    expect(() => eventsQuerySchema.parse({ price: '999' })).toThrow();
   });
 
   it('parses YYYY-MM-DD bounds cleanly in Asia/Shanghai (+08:00)', () => {
