@@ -19,7 +19,6 @@ import type { CityCountItem, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
 import { RollText } from '../ui/RollText';
-import { FloatingLumioLogo } from './FloatingLumioLogo';
 import { formatEditorialDate, formatRelativeSync } from './formatters';
 import type { MapboxStyleKey } from './MapboxCanvas';
 
@@ -49,6 +48,7 @@ interface TopBarProps {
   onSelectEvent: (event: EventListItem) => void;
   onOpenSubmit: () => void;
   onReplayIntro: () => void;
+  onBackHome: () => void;
   openPopover: 'filters' | 'settings' | null;
   onOpenPopoverChange: (next: 'filters' | 'settings' | null) => void;
 }
@@ -84,6 +84,7 @@ export function TopBar({
   onSelectEvent,
   onOpenSubmit,
   onReplayIntro,
+  onBackHome,
   openPopover,
   onOpenPopoverChange,
 }: TopBarProps) {
@@ -272,20 +273,109 @@ export function TopBar({
 
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-3 top-3 z-30 flex items-center justify-between gap-2 sm:inset-x-5 sm:top-4 sm:gap-3">
-        {/* Left: High-res naked floating 3D Rebellion Chrome LUMIO emblem */}
-        <FloatingLumioLogo onClick={onResetFilters} />
+      <header className="fixed inset-x-0 top-0 z-30 bg-[var(--rr-paper)] text-[#161616]">
+        <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-5 lg:h-16">
+          {/* Left: back to the landing page, logo (resets filters), live status */}
+          <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="rr-btn group shrink-0 cursor-pointer border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5"
+            >
+              <RollText>← {t.header.backHome}</RollText>
+            </button>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              aria-label={`LUMIO · ${t.filters.clearAll}`}
+              className="shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E51919]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/lumio-logo.png?v=3"
+                alt="LUMIO"
+                className="h-6 w-auto drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)] lg:h-8"
+              />
+            </button>
+            {dbConfigured && (
+              <p className="hidden text-[13px] leading-[1.15] font-medium xl:block">
+                <span className="tabular-nums">{totalEvents}</span> {t.header.liveCountSuffix}
+                {relativeSync && (
+                  <>
+                    <br />
+                    <span className="text-[#161616]/55">{relativeSync}</span>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
 
-        {/* Center: Viewport-centered Search Bar + Live Suggestion List */}
+          {/* Right: language, filters, settings */}
+          <div ref={buttonsRef} className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <div className="hidden items-center gap-1.5 text-[14px] font-medium sm:flex">
+              {(['zh', 'en'] as const).map((lng, i) => (
+                <span key={lng} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-[#161616]/35">/</span>}
+                  <button
+                    type="button"
+                    onClick={() => onSelectLocale(lng)}
+                    aria-pressed={locale === lng}
+                    className={`group cursor-pointer ${locale === lng ? 'text-[#161616]' : 'text-[#161616]/45 hover:text-[#161616]'}`}
+                  >
+                    <RollText>{lng === 'zh' ? '中' : 'EN'}</RollText>
+                  </button>
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchFocused(false);
+                onOpenPopoverChange(openPopover === 'filters' ? null : 'filters');
+              }}
+              aria-label={t.header.filtersLabel}
+              aria-expanded={openPopover === 'filters'}
+              className={`rr-btn group inline-flex cursor-pointer items-center gap-1.5 border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5 ${
+                openPopover === 'filters' ? 'bg-[#161616] text-[#efefef]' : ''
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline-flex">
+                <RollText>{t.header.filtersLabel}</RollText>
+              </span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center bg-[#E51919] px-1 text-[10px] font-semibold text-[#efefef] tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchFocused(false);
+                onOpenPopoverChange(openPopover === 'settings' ? null : 'settings');
+              }}
+              aria-label={t.header.settingsLabel}
+              aria-expanded={openPopover === 'settings'}
+              className={`rr-btn group inline-flex cursor-pointer items-center border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5 ${
+                openPopover === 'settings' ? 'bg-[#161616] text-[#efefef]' : ''
+              }`}
+            >
+              <Settings2 className="h-3.5 w-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline-flex">
+                <RollText>{t.header.settingsLabel}</RollText>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Search: its own row on phones and tablets, centred in the band on desktop */}
         <div
           ref={searchContainerRef}
-          className="pointer-events-auto relative flex min-w-0 flex-1 flex-col md:absolute md:top-1/2 md:left-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 lg:w-[400px]"
+          className="relative mx-3 mb-2 sm:mx-5 lg:absolute lg:top-8 lg:left-1/2 lg:m-0 lg:w-[400px] lg:-translate-x-1/2 lg:-translate-y-1/2"
         >
-          <div className="flex h-9 w-full items-center rounded-none border-b border-[var(--surface-border)] bg-[var(--surface-panel)]/70 px-2 backdrop-blur-sm transition-[background-color] focus-within:bg-[var(--surface-panel)]">
-            <Search
-              className="pointer-events-none h-3.5 w-3.5 shrink-0 text-[var(--surface-muted)]"
-              aria-hidden="true"
-            />
+          <div className="flex h-9 w-full items-center border-b border-[#161616] transition-colors focus-within:border-[#E51919]">
+            <Search className="pointer-events-none h-4 w-4 shrink-0 text-[#161616]/60" aria-hidden="true" />
             <input
               type="text"
               role="searchbox"
@@ -305,7 +395,7 @@ export function TopBar({
               onKeyDown={handleSearchKeyDown}
               placeholder={t.header.searchPlaceholder}
               aria-label={t.header.searchPlaceholder}
-              className="h-full min-w-0 flex-1 bg-transparent pr-2 pl-2 text-[14px] font-medium text-[var(--surface-ink)] placeholder:text-[var(--surface-ink)]/45 focus:outline-none"
+              className="h-full min-w-0 flex-1 bg-transparent px-2 text-[15px] font-medium text-[#161616] placeholder:text-[#161616]/45 focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -315,9 +405,9 @@ export function TopBar({
                   setActiveSuggestionIdx(-1);
                 }}
                 aria-label="Clear search"
-                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-none border border-[var(--surface-border-subtle)] text-[var(--surface-secondary)] hover:border-[var(--surface-border)] hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center text-[#161616]/60 hover:bg-[#161616] hover:text-[#efefef]"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -327,7 +417,7 @@ export function TopBar({
             <div
               role="listbox"
               aria-label="Search suggestions"
-              className="panel-enter fixed top-[60px] right-3 left-3 z-50 max-h-[360px] overflow-x-hidden overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] shadow-2xl backdrop-blur-xl sm:absolute sm:top-full sm:right-0 sm:left-0 sm:mt-1.5"
+              className="panel-enter absolute top-full right-0 left-0 z-50 mt-1.5 max-h-[360px] overflow-x-hidden overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl"
             >
               {flatSuggestions.length === 0 ? (
                 <div className="px-3.5 py-4 text-center text-[11px] text-[var(--surface-muted)] uppercase">
@@ -449,62 +539,7 @@ export function TopBar({
           )}
         </div>
 
-        {/* Right: Razor-sharp outlined Filters & Settings Buttons (+ spaced Arcade Coin-Slot directly below) */}
-        <div
-          ref={buttonsRef}
-          className="pointer-events-auto relative flex shrink-0 items-center gap-1.5"
-        >
-          {dbConfigured && (
-            <span className="mr-1.5 hidden h-9 items-center bg-[var(--surface-panel)] px-2.5 text-[14px] font-medium text-[var(--surface-secondary)] tabular-nums backdrop-blur-xl lg:inline-flex">
-              / {totalEvents} {t.header.liveCountSuffix} /
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearchFocused(false);
-              onOpenPopoverChange(openPopover === 'filters' ? null : 'filters');
-            }}
-            aria-label={t.header.filtersLabel}
-            aria-expanded={openPopover === 'filters'}
-            className={`group relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-none border px-2.5 text-[14px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[#E51919] sm:px-3 ${
-              openPopover === 'filters'
-                ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
-                : 'border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-md hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 md:hidden" aria-hidden="true" />
-            <span className="hidden md:inline-flex">
-              <RollText>{t.header.filtersLabel}</RollText>
-            </span>
-            {activeFilterCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center bg-[#E51919] px-1 text-[10px] font-semibold text-[#EFEFEF] tabular-nums">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearchFocused(false);
-              onOpenPopoverChange(openPopover === 'settings' ? null : 'settings');
-            }}
-            aria-label={t.header.settingsLabel}
-            aria-expanded={openPopover === 'settings'}
-            className={`group inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-none border px-2.5 text-[14px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[#E51919] sm:px-3 ${
-              openPopover === 'settings'
-                ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
-                : 'border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-md hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]'
-            }`}
-          >
-            <Settings2 className="h-3.5 w-3.5 shrink-0 md:hidden" aria-hidden="true" />
-            <span className="hidden md:inline-flex">
-              <RollText>{t.header.settingsLabel}</RollText>
-            </span>
-          </button>
-        </div>
+        <div className="mx-5 hidden h-px bg-[#161616] lg:block" aria-hidden="true" />
       </header>
 
       <div ref={popoversRef}>
@@ -512,7 +547,7 @@ export function TopBar({
         {openPopover === 'filters' && (
           <section
             aria-label={t.header.filtersLabel}
-            className="panel-enter fixed top-[64px] right-3 left-3 z-40 max-h-[calc(100dvh-80px)] space-y-4 overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[400px]"
+            className="panel-enter fixed top-[100px] right-3 left-3 z-40 lg:top-[72px] max-h-[calc(100dvh-112px)] space-y-4 overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[400px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--surface-border-subtle)] pb-2.5">
               <span className="text-sm font-semibold tracking-tight">
@@ -692,7 +727,7 @@ export function TopBar({
         {openPopover === 'settings' && (
           <section
             aria-label={t.header.settingsLabel}
-            className="panel-enter fixed top-[64px] right-3 left-3 z-40 space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
+            className="panel-enter fixed top-[100px] right-3 left-3 z-40 lg:top-[72px] space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--surface-border-subtle)] pb-2.5">
               <span className="text-sm font-semibold tracking-tight">

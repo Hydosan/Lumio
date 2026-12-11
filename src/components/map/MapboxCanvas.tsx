@@ -622,10 +622,13 @@ export function MapboxCanvas({
           center: [106.5, 34.0],
           zoom: 4.1,
           pitch: 0,
-          attributionControl: true,
+          attributionControl: false,
         });
 
-        map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right');
+        // Controls live inside the framed map window: zoom top-right, and the
+        // Mapbox logo + attribution side by side along the bottom-left edge.
+        map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+        map.addControl(new mapboxgl.AttributionControl(), 'bottom-left');
 
         map.on('load', () => {
           if (cancelled) return;

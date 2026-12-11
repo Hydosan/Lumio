@@ -16,7 +16,7 @@ import { SubmitEventModal } from '../submit/SubmitEventModal';
 import { ArcadeCoinSlot } from './ArcadeCoinSlot';
 import { MapboxCanvas, type MapboxStyleKey } from './MapboxCanvas';
 import { TopBar } from './TopBar';
-import { UnifiedEventCard } from './UnifiedEventCard';
+import { ShowRail } from './ShowRail';
 
 function parseDatePreset(raw: string | null): DatePreset {
   return DATE_PRESETS.includes(raw as DatePreset) ? (raw as DatePreset) : 'all';
@@ -88,10 +88,10 @@ export function MapExplorer() {
   // Entry sequence (intro loader + landing) shows on first visit only, and
   // never in front of a deep link (shared show, search or filter URL).
   const entrySeen = useEntrySeen();
-  const [entryOverride, setEntryOverride] = useState<'intro' | 'done' | null>(null);
+  const [entryOverride, setEntryOverride] = useState<'intro' | 'landing' | 'done' | null>(null);
   const [entryKey, setEntryKey] = useState(0);
   const isDeepLink = DEEP_LINK_PARAMS.some((key) => searchParams.has(key));
-  const entryStage: 'pending' | 'intro' | 'done' =
+  const entryStage: 'pending' | 'intro' | 'landing' | 'done' =
     entryOverride ??
     (entrySeen === 'unknown' ? 'pending' : entrySeen === 'seen' || isDeepLink ? 'done' : 'intro');
 
@@ -223,6 +223,12 @@ export function MapExplorer() {
     setEntryOverride('intro');
   }, []);
 
+  const backToHome = useCallback(() => {
+    setOpenPopover(null);
+    setEntryKey((k) => k + 1);
+    setEntryOverride('landing');
+  }, []);
+
   const resetAllFilters = useCallback(() => {
     setSearchDraft(null);
     updateParams({
@@ -238,28 +244,42 @@ export function MapExplorer() {
 
   return (
     <main
-      data-surface={surface}
-      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--surface-bg)] text-[var(--surface-ink)]"
+      data-surface="paper"
+      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--rr-paper)] text-[#161616]"
     >
       {/* 16mm animated film grain texture */}
       <div className="rr-grain" aria-hidden="true" />
 
       {/* Map UI is inert while the entry overlay is in front of it */}
       <div className="contents" inert={entryStage !== 'done'}>
-        {/* Full-viewport Mapbox GL JS Canvas */}
-        <MapboxCanvas
-          events={events}
-          selectedCity={selectedCity}
-          selectedEventSlug={selectedEventSlug}
-          hoveredEventId={hoveredEventId}
-          mapStyle={mapStyle}
-          onSelectEvent={(ev) => {
-            setOpenPopover(null);
-            updateParams({ event: ev.slug });
-          }}
-          locale={locale}
-          t={t}
-        />
+        {/* The map, framed like a print pinned to the page */}
+        <div
+          data-surface={surface}
+          className="lumio-map-frame fixed top-[100px] right-3 bottom-[calc(40dvh+12px)] left-3 z-0 border border-[#161616] bg-[var(--surface-bg)] lg:top-20 lg:right-5 lg:bottom-5 lg:left-[400px]"
+        >
+          {(['-top-[3px] -left-[3px]', '-top-[3px] -right-[3px]', '-bottom-[3px] -left-[3px]', '-right-[3px] -bottom-[3px]'] as const).map(
+            (pos) => (
+              <span
+                key={pos}
+                aria-hidden="true"
+                className={`pointer-events-none absolute z-10 h-[5px] w-[5px] bg-[#161616] ${pos}`}
+              />
+            ),
+          )}
+          <MapboxCanvas
+            events={events}
+            selectedCity={selectedCity}
+            selectedEventSlug={selectedEventSlug}
+            hoveredEventId={hoveredEventId}
+            mapStyle={mapStyle}
+            onSelectEvent={(ev) => {
+              setOpenPopover(null);
+              updateParams({ event: ev.slug });
+            }}
+            locale={locale}
+            t={t}
+          />
+        </div>
 
         {/* Sharp Industrial 3-Zone Top Bar */}
         <TopBar
@@ -300,12 +320,13 @@ export function MapExplorer() {
           }}
           onOpenSubmit={() => setSubmitOpen(true)}
           onReplayIntro={replayIntro}
+          onBackHome={backToHome}
           openPopover={openPopover}
           onOpenPopoverChange={setOpenPopover}
         />
 
-        {/* Print-Proof Roster Grid & Tilted Dark Editorial Detail Modal */}
-        <UnifiedEventCard
+        {/* Show list / show detail, on the page's left edge */}
+        <ShowRail
           events={events}
           loading={loading}
           dbConfigured={dbConfigured}
@@ -337,11 +358,11 @@ export function MapExplorer() {
           t={t}
         />
 
-        {/* Arcade-cabinet coin slot (bottom-right) */}
+        {/* Coin-op machine standing on the map's bottom-right corner */}
         <ArcadeCoinSlot
           onClick={() => setSubmitOpen(true)}
           t={t}
-          className="fixed right-3 bottom-0 z-20 hidden sm:right-5 sm:block"
+          className="fixed right-8 bottom-5 z-20 hidden lg:block"
         />
       </div>
 
@@ -358,10 +379,10 @@ export function MapExplorer() {
       {entryStage === 'pending' && (
         <div className="lumio-entry-boot fixed inset-0 z-[60] bg-[#050505]" aria-hidden="true" />
       )}
-      {entryStage === 'intro' && (
+      {(entryStage === 'intro' || entryStage === 'landing') && (
         <EntrySequence
           key={entryKey}
-          startAt="intro"
+          startAt={entryStage}
           locale={locale}
           onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
           t={t}

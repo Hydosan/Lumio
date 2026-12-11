@@ -6,6 +6,7 @@ export interface Messages {
     short: string;
   };
   header: {
+    backHome: string;
     searchPlaceholder: string;
     submitShow: string;
     admin: string;
@@ -56,6 +57,10 @@ export interface Messages {
   list: {
     kicker: string;
     allShowsBack: string;
+    groupToday: string;
+    groupTomorrow: string;
+    groupThisWeek: string;
+    groupLater: string;
     entryPass: string;
     seeMore: string;
     viewPost: string;
@@ -146,6 +151,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       short: 'LUMIO',
     },
     header: {
+      backHome: '首页',
       searchPlaceholder: '搜索歌手、巡演、LIVEHOUSE 或城市...',
       submitShow: '提交演出',
       admin: '管理后台',
@@ -201,6 +207,10 @@ export const MESSAGES: Record<Locale, Messages> = {
     list: {
       kicker: '近期演出',
       allShowsBack: '全部演出',
+      groupToday: '今天',
+      groupTomorrow: '明天',
+      groupThisWeek: '本周',
+      groupLater: '之后',
       entryPass: '/ LUMIO -CHINA /',
       seeMore: '查看详情',
       viewPost: '小红书原帖',
@@ -296,7 +306,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       short: 'LUMIO',
     },
     header: {
-      searchPlaceholder: 'SEARCH ARTIST, TOUR, VENUE, CITY...',
+      backHome: 'Home',
+      searchPlaceholder: 'Search artist, tour, venue or city',
       submitShow: 'SUBMIT SHOW',
       admin: 'ADMIN',
       allChina: 'ALL CHINA',
@@ -350,7 +361,11 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     list: {
       kicker: 'LIVE SHOWS',
-      allShowsBack: 'ALL SHOWS',
+      allShowsBack: 'All shows',
+      groupToday: 'Today',
+      groupTomorrow: 'Tomorrow',
+      groupThisWeek: 'This week',
+      groupLater: 'Later',
       entryPass: '/ LUMIO -CHINA /',
       seeMore: 'SEE MORE',
       viewPost: 'VIEW POST',
