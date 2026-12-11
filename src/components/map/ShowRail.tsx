@@ -2,7 +2,8 @@
 
 import { ExternalLink, Navigation, Ticket, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { getCityDisplayName } from '@/lib/cities';
+import Link from 'next/link';
+import { citySlug, getCityDisplayName } from '@/lib/cities';
 import { groupShowsByDay, type ShowGroupKey } from '@/lib/events/groups';
 import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
 import type { EventType } from '@/db/schema';
@@ -288,6 +289,20 @@ export function ShowRail({
               <h2 className="mt-1 text-[26px] leading-[0.95] font-medium tracking-[-0.03em] break-words sm:text-[32px]">
                 {ev.title}
               </h2>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] font-medium">
+                <Link
+                  href={`/shows/${encodeURIComponent(ev.slug)}${locale === 'en' ? '?lang=en' : ''}`}
+                  className="underline decoration-1 underline-offset-[3px] hover:text-[#E51919]"
+                >
+                  {t.pages.fullPage}
+                </Link>
+                <Link
+                  href={`/cities/${citySlug(ev.cityZh)}${locale === 'en' ? '?lang=en' : ''}`}
+                  className="underline decoration-1 underline-offset-[3px] hover:text-[#E51919]"
+                >
+                  {locale === 'zh' ? ev.cityZh : ev.cityEn}
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -360,7 +375,7 @@ export function ShowRail({
           )}
         </div>
 
-        <div className="grid shrink-0 grid-cols-[1fr_auto] gap-2 border-t border-[#161616] px-3 py-3 sm:px-5">
+        <div className="grid shrink-0 grid-cols-[1fr_auto] gap-2 border-t border-[#161616] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5">
           {ev.ticketUrl ? (
             <a
               href={ev.ticketUrl}
@@ -433,7 +448,7 @@ export function ShowRail({
         className={
           isDesktop
             ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6'
-            : 'min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain px-3 py-3'
+            : 'min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]'
         }
       >
         {loading ? (
@@ -454,7 +469,7 @@ export function ShowRail({
           <>
             {groups.map((group) => (
               <div key={group.key}>
-                <h3 className="sticky top-0 z-[1] flex items-baseline justify-between border-b border-[#161616]/20 bg-[var(--rr-paper)] pt-4 pb-1.5 text-[14px] font-medium">
+                <h3 className="sticky top-0 z-30 flex items-baseline justify-between border-b border-[#161616]/20 bg-[var(--rr-paper)] pt-4 pb-1.5 text-[14px] font-medium">
                   <span>{groupLabels[group.key]}</span>
                   <span className="text-[#161616]/45 tabular-nums">{group.items.length}</span>
                 </h3>

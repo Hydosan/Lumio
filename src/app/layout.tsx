@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist_Mono, Inter_Tight, Pixelify_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -24,12 +24,23 @@ export const metadata: Metadata = {
   title: 'LUMIO · 说唱现场地图',
   description:
     'LUMIO — China hip-hop & rap livehouse, concert, and festival map powered by Mapbox, ShowStart & Xiaohongshu.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'LUMIO', statusBarStyle: 'default' },
   openGraph: {
     title: 'LUMIO · 说唱现场地图',
     description:
       'Discover upcoming hip-hop & rap shows across China on LUMIO.',
     type: 'website',
   },
+};
+
+// Paper all the way to the screen edges: the notch, home-indicator and browser
+// bars pick up the same colour as the page
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#e4e4e4',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
@@ -39,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       suppressHydrationWarning
       className={`${interTight.variable} ${geistMono.variable} ${pixelifySans.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#E2E2E2] text-[#161616] selection:bg-[#E51919] selection:text-[#EFEFEF]">
+      <body className="min-h-full bg-[#e4e4e4] text-[#161616] selection:bg-[#E51919] selection:text-[#EFEFEF]">
         {/* Before first paint: returning visitors skip the intro placeholder (no black flash). */}
         <script
           dangerouslySetInnerHTML={{

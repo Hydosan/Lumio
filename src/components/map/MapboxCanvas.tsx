@@ -58,6 +58,8 @@ interface VenueGeoJsonFeature {
     count: number;
     primaryType: EventListItem['eventType'];
     iconId: string;
+    /** 1 when a show here starts within the next 36 hours. */
+    soon: number;
   };
 }
 
@@ -97,6 +99,8 @@ function groupEventsByVenue(events: EventListItem[]): VenuePinGroup[] {
   return Array.from(map.values());
 }
 
+const SOON_MS = 36 * 60 * 60 * 1000;
+
 function toGeoJson(
   groups: VenuePinGroup[],
   registeredIcons: Set<string>,
@@ -105,6 +109,7 @@ function toGeoJson(
   type: 'FeatureCollection';
   features: VenueGeoJsonFeature[];
 } {
+  const now = Date.now();
   return {
     type: 'FeatureCollection',
     features: groups.map((g) => {
@@ -128,6 +133,7 @@ function toGeoJson(
           count: g.events.length,
           primaryType: g.primaryType,
           iconId,
+          soon: g.events.some((e) => Date.parse(e.startTime) - now < SOON_MS) ? 1 : 0,
         },
       };
     }),
@@ -155,6 +161,9 @@ function buildIconSizeExpression(activeKey: string) {
     ['case', ['==', ['get', 'key'], activeKey], 1.46, 1.32],
   ];
 }
+
+/** Cluster disc radius, growing with how many venues it holds. */
+const CLUSTER_RADIUS = ['interpolate', ['linear'], ['get', 'point_count'], 2, 15, 10, 20, 40, 27];
 
 function prefersReducedMotion(): boolean {
   return (
@@ -331,6 +340,97 @@ function ensureVenueLayers(
       cluster: true,
       clusterMaxZoom: 9,
       clusterRadius: 48,
+      // How many venues in the cluster have a show in the next 36 hours
+      clusterProperties: { soon: ['+', ['get', 'soon']] },
+    });
+  }
+
+  if (!map.getSource('rapmap-selected')) {
+    map.addSource('rapmap-selected', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+
+  const isCluster = ['has', 'point_count'];
+  const isVenue = ['!', ['has', 'point_count']];
+  const hasSoon = ['>', ['get', 'soon'], 0];
+
+  // Glow under every cluster, hotter where shows are imminent
+  if (!map.getLayer('rapmap-cluster-glow')) {
+    map.addLayer({
+      id: 'rapmap-cluster-glow',
+      type: 'circle',
+      source: 'rapmap-venues',
+      filter: isCluster,
+      paint: {
+        'circle-color': '#E51919',
+        'circle-blur': 0.85,
+        'circle-radius': ['*', CLUSTER_RADIUS, 1.9],
+        'circle-opacity': ['case', hasSoon, 0.32, 0.14],
+      },
+    });
+  }
+
+  // Sonar ring that expands out of each cluster (animated in MapboxCanvas)
+  if (!map.getLayer('rapmap-cluster-pulse')) {
+    map.addLayer({
+      id: 'rapmap-cluster-pulse',
+      type: 'circle',
+      source: 'rapmap-venues',
+      filter: isCluster,
+      paint: {
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-radius': CLUSTER_RADIUS,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': ['case', hasSoon, '#E51919', '#161616'],
+        'circle-stroke-opacity': 0,
+      },
+    });
+  }
+
+  // Ground dot under each venue's poster; imminent shows get a pulsing ring
+  if (!map.getLayer('rapmap-venue-pulse')) {
+    map.addLayer({
+      id: 'rapmap-venue-pulse',
+      type: 'circle',
+      source: 'rapmap-venues',
+      filter: ['all', isVenue, hasSoon],
+      paint: {
+        'circle-color': 'rgba(229,25,25,0.12)',
+        'circle-radius': 8,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#E51919',
+        'circle-stroke-opacity': 0,
+        'circle-opacity': 0,
+      },
+    });
+  }
+  if (!map.getLayer('rapmap-venue-dot')) {
+    map.addLayer({
+      id: 'rapmap-venue-dot',
+      type: 'circle',
+      source: 'rapmap-venues',
+      filter: isVenue,
+      paint: {
+        'circle-color': ['case', hasSoon, '#E51919', '#161616'],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3, 12, 5],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#EFEFEF',
+      },
+    });
+  }
+
+  // Radar rings around the selected show's venue
+  if (!map.getLayer('rapmap-selected-ring')) {
+    map.addLayer({
+      id: 'rapmap-selected-ring',
+      type: 'circle',
+      source: 'rapmap-selected',
+      paint: {
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-radius': 14,
+        'circle-stroke-width': 2,
+        'circle-stroke-color': '#E51919',
+        'circle-stroke-opacity': 0.9,
+      },
     });
   }
 
@@ -339,12 +439,13 @@ function ensureVenueLayers(
       id: 'rapmap-clusters',
       type: 'circle',
       source: 'rapmap-venues',
-      filter: ['has', 'point_count'],
+      filter: isCluster,
       paint: {
         'circle-color': '#161616',
-        'circle-stroke-color': '#E51919',
+        'circle-stroke-color': ['case', hasSoon, '#E51919', '#EFEFEF'],
         'circle-stroke-width': 2,
-        'circle-radius': ['step', ['get', 'point_count'], 16, 10, 20, 30, 24],
+        'circle-radius': CLUSTER_RADIUS,
+        'circle-radius-transition': { duration: 300 },
       },
     });
   }
@@ -354,11 +455,12 @@ function ensureVenueLayers(
       id: 'rapmap-cluster-count',
       type: 'symbol',
       source: 'rapmap-venues',
-      filter: ['has', 'point_count'],
+      filter: isCluster,
       layout: {
         'text-field': ['get', 'point_count_abbreviated'],
-        'text-size': 12,
+        'text-size': ['step', ['get', 'point_count'], 12, 10, 14, 30, 16],
         'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+        'text-allow-overlap': true,
       },
       paint: {
         'text-color': '#EFEFEF',
@@ -371,12 +473,19 @@ function ensureVenueLayers(
       id: 'rapmap-unclustered-posters',
       type: 'symbol',
       source: 'rapmap-venues',
-      filter: ['!', ['has', 'point_count']],
+      filter: isVenue,
       layout: {
         'icon-image': ['get', 'iconId'],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
         'icon-size': buildIconSizeExpression(activeKeyRef.current),
+        // Posters stand just above their ground dot, like a flyer on a post
+        'icon-anchor': 'bottom',
+        'icon-offset': [0, -10],
+      },
+      paint: {
+        'icon-opacity': 1,
+        'icon-opacity-transition': { duration: 500 },
       },
     });
   }
@@ -619,9 +728,11 @@ export function MapboxCanvas({
           container: containerRef.current,
           style: MAPBOX_STYLE_URLS[activeStyleRef.current],
           projection: 'mercator',
+          // Opens slightly pulled back and tilted; the camera then settles in
           center: [106.5, 34.0],
-          zoom: 4.1,
-          pitch: 0,
+          zoom: 3.3,
+          pitch: 24,
+          bearing: -10,
           attributionControl: false,
         });
 
@@ -771,6 +882,16 @@ export function MapboxCanvas({
     const runtime = spriteRuntimeRef.current;
     const map = runtime.map;
     if (!mapReady || !map) return;
+    // Filter changes: posters dip out and fade back in with the new set
+    if (map.getLayer('rapmap-unclustered-posters') && !prefersReducedMotion()) {
+      map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity-transition', { duration: 0 });
+      map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity', 0);
+      requestAnimationFrame(() => {
+        if (!map.getLayer('rapmap-unclustered-posters')) return;
+        map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity-transition', { duration: 500 });
+        map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity', 1);
+      });
+    }
     ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
     loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
     prewarmTopVenueSprites(runtime, map, pinGroupsRef);
@@ -789,45 +910,83 @@ export function MapboxCanvas({
     }
   }, [mapReady, activeKey]);
 
-  // Smooth camera transition when selected event or city changes
+  // Camera moves when the selected show or city changes; also places the
+  // selected-venue radar ring
   useEffect(() => {
     const map = spriteRuntimeRef.current.map;
     if (!mapReady || !map) return;
 
     const reduce = prefersReducedMotion();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const move = (opts: Record<string, any>, duration: number) => {
+      if (reduce) map.jumpTo(opts);
+      else map.flyTo({ ...opts, duration, curve: 1.6, essential: true });
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const selectedSource = map.getSource('rapmap-selected') as any;
+    const setSelected = (coords: [number, number] | null) =>
+      selectedSource?.setData({
+        type: 'FeatureCollection',
+        features: coords ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: {} }] : [],
+      });
 
     if (selectedEventSlug) {
       const target = events.find((e) => e.slug === selectedEventSlug);
       if (target) {
         const wgs = gcj02ToWgs84(target.lng, target.lat);
-        if (reduce) {
-          map.jumpTo({ center: [wgs.lng, wgs.lat], zoom: 12.6 });
-        } else {
-          map.flyTo({ center: [wgs.lng, wgs.lat], zoom: 12.6, duration: 650, essential: true });
-        }
+        setSelected([wgs.lng, wgs.lat]);
+        move({ center: [wgs.lng, wgs.lat], zoom: 13, pitch: 48, bearing: -14 }, 1500);
         return;
       }
     }
+    setSelected(null);
 
     if (selectedCity && selectedCity !== 'all') {
       const city = resolveChinaCity(selectedCity);
       if (city) {
         const wgs = gcj02ToWgs84(city.lng, city.lat);
-        if (reduce) {
-          map.jumpTo({ center: [wgs.lng, wgs.lat], zoom: 10.2 });
-        } else {
-          map.flyTo({ center: [wgs.lng, wgs.lat], zoom: 10.2, duration: 650, essential: true });
-        }
+        move({ center: [wgs.lng, wgs.lat], zoom: 10.4, pitch: 30, bearing: 0 }, 1400);
         return;
       }
     }
 
-    if (reduce) {
-      map.jumpTo({ center: [106.5, 34.0], zoom: 4.1 });
-    } else {
-      map.flyTo({ center: [106.5, 34.0], zoom: 4.1, duration: 650, essential: true });
-    }
+    move({ center: [106.5, 34.0], zoom: 4.1, pitch: 0, bearing: 0 }, 2200);
   }, [mapReady, selectedCity, selectedEventSlug, events]);
+
+  // Living map: sonar rings out of clusters, pulses under imminent shows and
+  // a radar sweep around the selected venue. ~30fps, paused when hidden.
+  useEffect(() => {
+    const runtime = spriteRuntimeRef.current;
+    if (!mapReady || !runtime.map || prefersReducedMotion()) return;
+    let raf = 0;
+    let last = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (document.hidden || now - last < 33) return;
+      last = now;
+      const map = runtime.map;
+      if (!map || !map.getLayer('rapmap-cluster-pulse')) return;
+      const t = (now - start) / 1000;
+      const clusterPhase = (t % 2.2) / 2.2;
+      const venuePhase = ((t + 0.6) % 1.6) / 1.6;
+      const ringPhase = (t % 1.4) / 1.4;
+      const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+      try {
+        map.setPaintProperty('rapmap-cluster-pulse', 'circle-radius', ['*', CLUSTER_RADIUS, 1 + ease(clusterPhase) * 1.3]);
+        map.setPaintProperty('rapmap-cluster-pulse', 'circle-stroke-opacity', (1 - clusterPhase) * 0.85);
+        map.setPaintProperty('rapmap-venue-pulse', 'circle-radius', 5 + ease(venuePhase) * 18);
+        map.setPaintProperty('rapmap-venue-pulse', 'circle-stroke-opacity', (1 - venuePhase) * 0.9);
+        map.setPaintProperty('rapmap-venue-pulse', 'circle-opacity', (1 - venuePhase) * 0.8);
+        map.setPaintProperty('rapmap-selected-ring', 'circle-radius', 10 + ease(ringPhase) * 34);
+        map.setPaintProperty('rapmap-selected-ring', 'circle-stroke-opacity', 1 - ringPhase);
+      } catch {
+        // Style is reloading (basemap switch); the next frame picks back up.
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mapReady]);
 
   if (!tokenResolved) {
     return <div className="h-full w-full bg-[var(--surface-bg)]" aria-hidden="true" />;

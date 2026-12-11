@@ -114,3 +114,20 @@ export function getCityDisplayName(cityZh: string, lang: 'zh' | 'en'): string {
   if (!found) return cityZh;
   return lang === 'en' ? found.cityEn : found.cityZh;
 }
+
+/** URL segment for a city page: the English name for known cities, else the Chinese name. */
+export function citySlug(cityZh: string): string {
+  const found = resolveChinaCity(cityZh);
+  return found ? found.cityEn.toLowerCase().replace(/[^a-z0-9]/g, '') : encodeURIComponent(cityZh);
+}
+
+/** The Chinese city name a city-page URL segment refers to. */
+export function cityZhFromSlug(slug: string): string | null {
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    return null;
+  }
+  return resolveChinaCity(decoded)?.cityZh ?? (decoded.trim() || null);
+}

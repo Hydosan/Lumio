@@ -64,19 +64,22 @@ const FRAGMENT = /* glsl */ `
     float edge = -0.05 + uProgress * 0.98;
     float d = edge - n;
 
-    // Cover-fit the poster wall with a slow drift
+    // Cover-fit the poster wall, with a small drift that never runs past the
+    // texture's edge (an unbounded drift smeared the edge pixels across the screen)
     vec2 wuv = vUv - 0.5;
     if (uAspect > uWallAspect) {
       wuv.y *= uWallAspect / uAspect;
     } else {
       wuv.x *= uAspect / uWallAspect;
     }
-    wuv = wuv * 0.92 + 0.5 + uOffset + vec2(uTime * 0.004, 0.0);
+    vec2 drift = vec2(sin(uTime * 0.06), cos(uTime * 0.05)) * 0.012;
+    wuv = clamp(wuv * 0.9 + 0.5 + uOffset + drift, 0.0, 1.0);
     vec3 wall = texture2D(uWall, wuv).rgb;
-    // Grade: punchier contrast, a little warmth, film grain
-    wall = clamp((wall - 0.5) * 1.18 + 0.5, 0.0, 1.0);
-    wall *= vec3(1.04, 0.98, 0.94);
-    wall += (hash(vUv * 900.0 + uTime) - 0.5) * 0.06;
+    // Grade: punchy contrast and a little warmth, then dimmed so light type
+    // on top of the wall stays readable
+    wall = clamp((wall - 0.5) * 1.15 + 0.5, 0.0, 1.0);
+    wall *= vec3(1.04, 0.98, 0.94) * 0.5;
+    wall += (hash(vUv * 900.0 + floor(uTime * 24.0)) - 0.5) * 0.035;
 
     vec3 ember = mix(vec3(1.0, 0.82, 0.38), vec3(0.95, 0.12, 0.08), smoothstep(0.0, 0.03, d));
     vec3 charred = vec3(0.09, 0.035, 0.02);
@@ -250,7 +253,7 @@ export function BurnReveal({ activeIndex, posters, className }: BurnRevealProps)
         lastIndex = idx;
         // Each menu item burns a different pattern over a different stretch of wall
         uniforms.uSeed.value = idx * 1.37;
-        uniforms.uOffset.value.set((idx % 2) * 0.06 - 0.03, Math.floor(idx / 2) * 0.05 - 0.025);
+        uniforms.uOffset.value.set((idx % 2) * 0.05 - 0.025, Math.floor(idx / 2) * 0.04 - 0.02);
       }
       uniforms.uTime.value = timer.getElapsed();
       if (uniforms.uProgress.value <= 0.0005) {
@@ -285,6 +288,10 @@ export function BurnReveal({ activeIndex, posters, className }: BurnRevealProps)
       const tex = wallRef.current;
       if (cancelled || !tex) return;
       tex.image = canvas;
+      // Mipmaps keep the downscaled wall from shimmering as it drifts
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
     });
     return () => {

@@ -339,8 +339,7 @@ export function ArcadeCoinSlot({ onClick, t, className }: ArcadeCoinSlotProps) {
     }, creditAt + CREDIT_HOLD_MS);
   }
 
-  const [creditLine, unlockLine] = t.submit.coinAccepted.split(' · ');
-  const creditText = String(credits).padStart(2, '0');
+    const creditText = String(credits).padStart(2, '0');
 
   return (
     <button
@@ -348,108 +347,95 @@ export function ArcadeCoinSlot({ onClick, t, className }: ArcadeCoinSlotProps) {
       onClick={insertCoin}
       aria-disabled={phase !== 'idle'}
       aria-label={t.submit.insertCoinTitle}
-      className={`group pointer-events-auto cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E51919] ${
-        className ?? 'fixed right-3 bottom-0 z-20 sm:right-5'
+      className={`group pointer-events-auto block cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E51919] ${
+        className ?? 'fixed right-3 bottom-3 z-20 border border-[#161616] sm:right-5 sm:bottom-5'
       }`}
     >
       <span className="sr-only" aria-live="polite">
         {phase === 'credit' ? t.submit.coinAccepted : ''}
       </span>
 
-      {/* Chrome trim around the whole cabinet */}
-      <div className="rounded-t-[10px] bg-[linear-gradient(135deg,#f4f4f4_0%,#9a9a9a_22%,#e9e9e9_45%,#6a6a6a_70%,#cfcfcf_100%)] p-[2px] shadow-[0_14px_28px_rgba(0,0,0,0.38),0_2px_4px_rgba(0,0,0,0.3)] transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
-        <div
-          className="relative w-[150px] rounded-t-[8px] bg-[#141414] px-2.5 pt-2.5 pb-2 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.12),inset_0_-8px_14px_rgba(0,0,0,0.6)]"
-          style={{ backgroundImage: `${STEEL_TEXTURE}, linear-gradient(180deg,#262626 0%,#111 55%,#0a0a0a 100%)` }}
-        >
-          <Screw className="top-[3px] left-[3px]" angle={20} />
-          <Screw className="top-[3px] right-[3px]" angle={-35} />
-          <Screw className="bottom-[3px] left-[3px]" angle={65} />
-          <Screw className="right-[3px] bottom-[3px]" angle={5} />
+      {/* Square steel module: no rounded cabinet, so it docks flush into corners and edges */}
+      <div
+        className="relative w-[136px] bg-[#141414] p-[7px] text-left shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14),inset_0_1px_0_rgba(255,255,255,0.18),inset_0_-6px_10px_rgba(0,0,0,0.6)]"
+        style={{ backgroundImage: `${STEEL_TEXTURE}, linear-gradient(180deg,#272727 0%,#121212 60%,#0a0a0a 100%)` }}
+      >
+        <Screw className="top-[2px] left-[2px] scale-75" angle={20} />
+        <Screw className="top-[2px] right-[2px] scale-75" angle={-35} />
+        <Screw className="bottom-[2px] left-[2px] scale-75" angle={65} />
+        <Screw className="right-[2px] bottom-[2px] scale-75" angle={5} />
 
-          {/* CRT marquee */}
-          <div className="rounded-[7px] bg-[linear-gradient(180deg,#3a3a3a,#0d0d0d)] p-[3px] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]">
-            <div className="rr-crt relative flex h-[62px] items-center justify-center gap-2 overflow-hidden rounded-[10px/14px] bg-[radial-gradient(ellipse_at_center,#2a0606_0%,#140202_70%,#080000_100%)] px-2">
-              <span className="rr-crt-flicker shrink-0">
-                <PixelMic />
-              </span>
+        {/* CRT marquee strip */}
+        <div className="rounded-[3px] bg-[linear-gradient(180deg,#3a3a3a,#0d0d0d)] p-[2px] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]">
+          <div className="rr-crt relative flex h-[28px] items-center gap-1.5 overflow-hidden rounded-[4px/7px] bg-[radial-gradient(ellipse_at_center,#2a0606_0%,#140202_70%,#080000_100%)] pl-1.5">
+            <span className="rr-crt-flicker relative z-[1] shrink-0 scale-[0.62] origin-left -mr-2">
+              <PixelMic />
+            </span>
+            <span
+              style={{ fontFamily: 'var(--font-pixel)' }}
+              className="relative min-w-0 flex-1 overflow-hidden text-[8px] leading-none whitespace-nowrap text-[#ff3030] uppercase [text-shadow:0_0_6px_rgba(255,40,40,0.9),0_0_14px_rgba(255,40,40,0.45)]"
+            >
+              {phase === 'credit' ? (
+                <span className="block">{t.submit.coinAccepted}</span>
+              ) : (
+                <span className="rr-marquee inline-flex">
+                  <span className="pr-6">{t.landing.coinScreen}</span>
+                  <span className="pr-6" aria-hidden="true">
+                    {t.landing.coinScreen}
+                  </span>
+                </span>
+              )}
+            </span>
+          </div>
+        </div>
+
+        {/* Coin door */}
+        <div className="mt-[6px] flex items-stretch gap-[6px]">
+          {/* Coin mech: chrome bezel, backlit price insert, slot */}
+          <div className="relative w-[34px] shrink-0 rounded-[2px] bg-[linear-gradient(160deg,#fafafa_0%,#a5a5a5_30%,#e3e3e3_55%,#7c7c7c_80%,#c9c9c9_100%)] p-[2px] shadow-[0_1px_2px_rgba(0,0,0,0.7)]">
+            <div
+              className={`flex h-[46px] w-full flex-col items-center justify-between rounded-[1px] pt-[3px] pb-[4px] transition-[background-color,box-shadow] duration-200 ${
+                phase === 'credit'
+                  ? 'bg-[#ff3b2a] shadow-[0_0_12px_rgba(255,59,42,0.95),inset_0_0_5px_rgba(255,255,255,0.6)]'
+                  : 'bg-[#b3170f] shadow-[inset_0_0_6px_rgba(0,0,0,0.55)] group-hover:bg-[#d8241a] group-hover:shadow-[0_0_9px_rgba(229,25,25,0.7),inset_0_0_5px_rgba(0,0,0,0.3)]'
+              }`}
+            >
               <span
                 style={{ fontFamily: 'var(--font-pixel)' }}
-                className="block text-[8px] leading-[1.25] text-[#ff3030] uppercase [text-shadow:0_0_6px_rgba(255,40,40,0.9),0_0_14px_rgba(255,40,40,0.45)]"
+                className="text-[6px] leading-none text-[#ffe1dc] [text-shadow:0_0_3px_rgba(255,255,255,0.6)]"
               >
-                {phase === 'credit' ? (
-                  <>
-                    {creditLine}
-                    <br />
-                    {unlockLine ?? ''}
-                  </>
-                ) : (
-                  t.landing.coinScreen
-                )}
+                ¥1
               </span>
+              <span className="h-[22px] w-[4px] rounded-[1px] bg-[#050505] shadow-[inset_1px_0_2px_rgba(0,0,0,1),inset_-1px_0_1px_rgba(255,255,255,0.15),0_0_0_1px_rgba(0,0,0,0.5)]" />
             </div>
+            {/* The coin, tossed in toward the slot */}
+            <span
+              ref={coinRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-[calc(50%-10px)] left-[calc(50%-10px)] z-10 h-[20px] w-[20px] opacity-0 drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)]"
+            >
+              <CoinFace />
+            </span>
           </div>
 
-          {/* Coin door */}
-          <div className="mt-2.5 flex items-stretch gap-2 rounded-[3px] border border-black/70 bg-[linear-gradient(180deg,#1d1d1d,#0f0f0f)] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
-            {/* Coin mech: chrome bezel, backlit price insert, slot */}
-            <div className="relative flex w-[46px] shrink-0 flex-col items-center rounded-[4px] bg-[linear-gradient(160deg,#fafafa_0%,#a5a5a5_30%,#e3e3e3_55%,#7c7c7c_80%,#c9c9c9_100%)] p-[3px] shadow-[0_2px_3px_rgba(0,0,0,0.7)]">
-              <div
-                className={`relative flex h-[58px] w-full flex-col items-center justify-between overflow-hidden rounded-[2px] px-1 pt-1 pb-1.5 transition-[background-color,box-shadow] duration-200 ${
-                  phase === 'credit'
-                    ? 'bg-[#ff3b2a] shadow-[0_0_14px_rgba(255,59,42,0.95),inset_0_0_6px_rgba(255,255,255,0.6)]'
-                    : 'bg-[#b3170f] shadow-[inset_0_0_8px_rgba(0,0,0,0.55)] group-hover:bg-[#d8241a] group-hover:shadow-[0_0_10px_rgba(229,25,25,0.7),inset_0_0_6px_rgba(0,0,0,0.3)]'
-                }`}
-              >
-                <span
-                  style={{ fontFamily: 'var(--font-pixel)' }}
-                  className="text-[7px] leading-none text-[#ffe1dc] [text-shadow:0_0_3px_rgba(255,255,255,0.6)]"
-                >
-                  ¥1
-                </span>
-                {/* The slot */}
-                <span className="relative h-[26px] w-[5px] rounded-[1px] bg-[#050505] shadow-[inset_1px_0_2px_rgba(0,0,0,1),inset_-1px_0_1px_rgba(255,255,255,0.15),0_0_0_1px_rgba(0,0,0,0.5)]" />
-                <span style={{ fontFamily: 'var(--font-pixel)' }} className="text-[6px] leading-none text-[#ffe1dc]/90">
-                  1 CR
-                </span>
-              </div>
-              {/* The coin, tossed in toward the slot */}
+          {/* Credit counter + coin return */}
+          <div className="flex min-w-0 flex-1 flex-col justify-between">
+            <div className="flex items-center justify-between rounded-[1px] border border-black bg-[#120403] px-1.5 py-[3px] shadow-[inset_0_1px_4px_rgba(0,0,0,0.9)]">
+              <span style={{ fontFamily: 'var(--font-pixel)' }} className="text-[6px] leading-none text-[#ff3b2a]/70">
+                CR
+              </span>
+              <SevenSegment value={creditText} />
+            </div>
+            <div className="flex items-center gap-1.5">
               <span
-                ref={coinRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[calc(50%-11px)] left-[calc(50%-11px)] z-10 h-[22px] w-[22px] opacity-0 drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)]"
+                className="h-[15px] w-[15px] shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#fafafa,#9c9c9c_45%,#3d3d3d_100%)] p-[2.5px] shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
               >
-                <CoinFace />
+                <span className="block h-full w-full rounded-full bg-[radial-gradient(circle_at_40%_35%,#3a3a3a,#0b0b0b)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] transition-transform group-active:scale-90" />
               </span>
-            </div>
-
-            {/* Credit counter + coin return */}
-            <div className="flex min-w-0 flex-1 flex-col justify-between">
-              <div className="rounded-[2px] border border-black bg-[#120403] px-1.5 py-1 shadow-[inset_0_1px_4px_rgba(0,0,0,0.9)]">
-                <span style={{ fontFamily: 'var(--font-pixel)' }} className="block text-[6px] leading-none text-[#ff3b2a]/70">
-                  CREDIT
-                </span>
-                <span className="mt-1 flex justify-end">
-                  <SevenSegment value={creditText} />
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="h-[18px] w-[18px] shrink-0 rounded-full bg-[radial-gradient(circle_at_35%_30%,#fafafa,#9c9c9c_45%,#3d3d3d_100%)] p-[3px] shadow-[0_1px_2px_rgba(0,0,0,0.8)]"
-                >
-                  <span className="block h-full w-full rounded-full bg-[radial-gradient(circle_at_40%_35%,#3a3a3a,#0b0b0b)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)] transition-transform group-active:scale-90" />
-                </span>
-                <span className="text-[10px] leading-none font-medium text-[#cfcfcf]">退币</span>
-              </div>
+              <span className="text-[10px] leading-none font-medium text-[#cfcfcf]">退币</span>
             </div>
           </div>
-
-          {/* Kick plate */}
-          <div
-            className="mt-2 h-[5px] rounded-[1px] bg-[repeating-linear-gradient(90deg,#2b2b2b_0_2px,#141414_2px_4px)] opacity-80"
-            aria-hidden="true"
-          />
         </div>
       </div>
     </button>

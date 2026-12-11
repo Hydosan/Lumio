@@ -4,14 +4,13 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
   createMicRig,
-  createPin,
   createSparkleTexture,
   createStudioEnvironment,
 } from './chromeKit';
 
 /**
- * - `pin`:  intro loader — the crimson chrome pin spins alone in the dark.
- * - `drop`: the mic drops in on its curly cord and the pin flies into orbit.
+ * - `pin`:  intro loader — nothing but the starfield and the logo.
+ * - `drop`: the mic drops in on its curly cord.
  * - `hang`: interactive landing state — the mic swings toward the cursor and
  *           can be smacked with a click/tap.
  * - `exit`: the cord yanks the mic back up out of frame (entering the map).
@@ -71,16 +70,13 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
     camera.position.set(0, 0, CAMERA_Z);
 
-    // A touch of direct light so the crimson pin gets a hot spot.
+    // A touch of direct light for a hot spot on the chrome.
     const key = new THREE.DirectionalLight(0xffffff, 1.4);
     key.position.set(-3, 4, 6);
     scene.add(key);
 
     const rig = createMicRig();
     scene.add(rig.pivot);
-
-    const pin = createPin();
-    scene.add(pin.group);
 
     const sparkleTex = createSparkleTexture();
     const sparkles = Array.from({ length: 3 }, (_, i) => {
@@ -161,17 +157,12 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
     const swing = { theta: 0, vel: 0, phi: 0, phiVel: 0 };
     const twist = { angle: 0.4, vel: 0 };
     const drop = { offset: 0, offsetVel: 0, stretch: 1, stretchVel: 0, started: false };
-    const pinState = { spin: 0, spinVel: 14, toOrbit: 0 };
     const headLocal = new THREE.Vector3(0, -rig.micLength + 0.42, 0);
     const headWorld = new THREE.Vector3();
 
     rig.pivot.position.set(0, view.pivotY, 0);
     rig.layout(view.cordTarget, 1);
     rig.pivot.visible = false;
-
-    if (reducedMotion) {
-      pinState.spinVel = 1;
-    }
 
     /* ---------------------------- Loop ------------------------------ */
     const timer = new THREE.Timer();
@@ -234,40 +225,15 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
       rig.mic.rotation.y = twist.angle;
       rig.coil.rotation.y = twist.angle * 0.5;
 
-      /* Pin: spins center-stage in the intro, then orbits the grille */
       rig.mic.localToWorld(headWorld.copy(headLocal));
-      const orbitTarget = p === 'pin' ? 0 : 1;
-      pinState.toOrbit += (orbitTarget - pinState.toOrbit) * Math.min(1, dt * (reducedMotion ? 20 : 2.2));
-      const o = pinState.toOrbit;
-      pinState.spinVel += ((p === 'pin' ? 5.5 : 1.6) - pinState.spinVel) * Math.min(1, dt * 1.5);
-      pinState.spin += pinState.spinVel * dt * (reducedMotion ? 0.2 : 1);
-
-      const orbitA = t * (reducedMotion ? 0.15 : 0.85);
-      const orbitR = view.mobile ? 0.62 : 0.78;
-      const orbitPos = new THREE.Vector3(
-        headWorld.x + Math.cos(orbitA) * orbitR,
-        headWorld.y - 0.55 + Math.sin(t * 1.3) * 0.08,
-        headWorld.z + Math.sin(orbitA) * orbitR,
-      );
-      const centerPos = new THREE.Vector3(0, -0.45 + Math.sin(t * 1.6) * 0.04, 0);
-      pin.group.position.lerpVectors(centerPos, orbitPos, o);
-      const pinScale = THREE.MathUtils.lerp(view.mobile ? 0.95 : 1.15, view.mobile ? 0.36 : 0.42, o);
-      pin.group.scale.setScalar(pinScale);
-      pin.group.rotation.set(0.18 * (1 - o) + Math.sin(t) * 0.1 * o, pinState.spin, 0.12 * o);
 
       /* Sparkles */
-      sparkles.forEach((s, i) => {
+      sparkles.forEach((s) => {
         const seed = s.userData.seed as number;
         const tw = Math.max(0, Math.sin(t * 1.7 + seed * 3.1));
         const mat = s.material as THREE.SpriteMaterial;
         if (p === 'pin') {
-          if (i === 0) {
-            s.position.set(pin.group.position.x + 0.18, pin.group.position.y + 1.05 * pinScale, 0.6);
-            mat.opacity = 0.6 + tw * 0.4;
-            s.scale.setScalar(0.5 + tw * 0.35);
-          } else {
-            mat.opacity = 0;
-          }
+          mat.opacity = 0;
         } else {
           const angle = seed + t * 0.25;
           s.position.set(
@@ -298,7 +264,6 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
       document.removeEventListener('visibilitychange', onVisibility);
       timer.dispose();
       rig.dispose();
-      pin.dispose();
       sparkles.forEach((s) => (s.material as THREE.Material).dispose());
       sparkleTex.dispose();
       envMap.dispose();

@@ -18,6 +18,7 @@ import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
 import type { CityCountItem, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
+import { LumioLogo } from '../brand/LumioLogo';
 import { RollText } from '../ui/RollText';
 import { formatEditorialDate, formatRelativeSync } from './formatters';
 import type { MapboxStyleKey } from './MapboxCanvas';
@@ -47,7 +48,6 @@ interface TopBarProps {
   suggestionEvents: EventListItem[];
   onSelectEvent: (event: EventListItem) => void;
   onOpenSubmit: () => void;
-  onReplayIntro: () => void;
   onBackHome: () => void;
   openPopover: 'filters' | 'settings' | null;
   onOpenPopoverChange: (next: 'filters' | 'settings' | null) => void;
@@ -83,7 +83,6 @@ export function TopBar({
   suggestionEvents,
   onSelectEvent,
   onOpenSubmit,
-  onReplayIntro,
   onBackHome,
   openPopover,
   onOpenPopoverChange,
@@ -273,7 +272,7 @@ export function TopBar({
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-30 bg-[var(--rr-paper)] text-[#161616]">
+      <header className="fixed inset-x-0 top-0 z-30 bg-[var(--rr-paper)] pt-[env(safe-area-inset-top)] text-[#161616]">
         <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-5 lg:h-16">
           {/* Left: back to the landing page, logo (resets filters), live status */}
           <div className="flex min-w-0 items-center gap-3 lg:gap-5">
@@ -288,14 +287,9 @@ export function TopBar({
               type="button"
               onClick={onResetFilters}
               aria-label={`LUMIO · ${t.filters.clearAll}`}
-              className="shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E51919]"
+              className="-my-2 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E51919]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/lumio-logo.png?v=3"
-                alt="LUMIO"
-                className="h-6 w-auto drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)] lg:h-8"
-              />
+<LumioLogo title="" className="h-9 w-auto lg:h-11" />
             </button>
             {dbConfigured && (
               <p className="hidden text-[13px] leading-[1.15] font-medium xl:block">
@@ -819,13 +813,6 @@ export function TopBar({
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.header.admin}</span>
               </Link>
-              <button
-                type="button"
-                onClick={onReplayIntro}
-                className="group col-span-2 inline-flex h-8 cursor-pointer items-center justify-center text-[13px] font-medium text-[var(--surface-secondary)] hover:text-[var(--surface-ink)]"
-              >
-                <RollText>↻ {t.landing.replayIntro}</RollText>
-              </button>
             </div>
           </section>
         )}

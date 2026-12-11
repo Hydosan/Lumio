@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale, Messages } from '@/lib/i18n';
+import { LumioLogo } from '../brand/LumioLogo';
 import { ArcadeCoinSlot } from '../map/ArcadeCoinSlot';
+import { SiteFooter } from '../site/SiteFooter';
 import { BurnReveal } from '../three/BurnReveal';
 import { HeroScene, type HeroPhase } from '../three/HeroScene';
+import { OilSlick } from '../three/OilSlick';
 import { RollText } from '../ui/RollText';
 import { Starfield } from './Starfield';
 
@@ -141,6 +144,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
       aria-label="LUMIO"
       tabIndex={-1}
       data-stage={stage}
+      data-wall={hoveredNav !== null && stage === 'landing' ? 'on' : 'off'}
       className={`lumio-entry rr-cursor fixed inset-0 z-[60] overflow-hidden outline-none select-none ${
         stage === 'leaving' ? 'rr-entry-out' : ''
       }`}
@@ -148,6 +152,9 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
       {/* 0 — Paper */}
       <div className="rr-paper absolute inset-0" aria-hidden="true" />
       <div className="rr-grain rr-grain-strong" aria-hidden="true" />
+
+      {/* 1 — Oil spilled on the paper wherever the pointer moves */}
+      {onLanding && <OilSlick className="absolute inset-0 z-[1]" />}
 
       {/* 1 — Burn-through poster wall (menu hover) */}
       {onLanding && <BurnReveal activeIndex={hoveredNav} posters={posters} className="absolute inset-0 z-[1]" />}
@@ -181,15 +188,11 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
       {onLanding && (
         <div className="rr-landing-ui pointer-events-none absolute inset-0 z-[4] text-[#161616]">
           {/* Header */}
-          <header className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:p-5">
+          <header className="absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[max(12px,env(safe-area-inset-top))] sm:p-5 sm:pt-[max(20px,env(safe-area-inset-top))]">
             <div className="flex items-start gap-10 lg:gap-24">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/lumio-logo.png?v=3"
-                alt="LUMIO"
-                className="rr-rise h-7 w-auto drop-shadow-[0_2px_3px_rgba(0,0,0,0.25)] sm:h-9"
-                style={{ animationDelay: '80ms' }}
-              />
+              <span className="rr-rise -mt-1 -ml-1 block" style={{ animationDelay: '80ms' }}>
+                <LumioLogo className="h-10 w-auto sm:h-12" />
+              </span>
               <p className="rr-rise hidden text-[14px] leading-[1.15] font-medium sm:block" style={{ animationDelay: '160ms' }}>
                 {t.landing.taglineTop}
                 <br />
@@ -201,12 +204,12 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
               <div className="rr-rise flex items-center gap-1.5 text-[14px] font-medium" style={{ animationDelay: '200ms' }}>
                 {(['zh', 'en'] as const).map((lng, i) => (
                   <span key={lng} className="flex items-center gap-1.5">
-                    {i > 0 && <span className="text-[#161616]/35">/</span>}
+                    {i > 0 && <span className="opacity-35">/</span>}
                     <button
                       type="button"
                       onClick={() => onSelectLocale(lng)}
                       aria-pressed={locale === lng}
-                      className={`group cursor-pointer ${locale === lng ? 'text-[#161616]' : 'text-[#161616]/45 hover:text-[#161616]'}`}
+                      className={`group cursor-pointer ${locale === lng ? '' : 'opacity-45 hover:opacity-100'}`}
                     >
                       <RollText>{lng === 'zh' ? '中' : 'EN'}</RollText>
                     </button>
@@ -216,7 +219,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
               <button
                 type="button"
                 onClick={() => leave('map')}
-                className="rr-rise rr-btn group cursor-pointer border border-[#161616] px-2.5 py-1 text-[14px] font-medium"
+                className="rr-rise rr-btn group cursor-pointer border border-current px-2.5 py-1 text-[14px] font-medium"
                 style={{ animationDelay: '240ms' }}
               >
                 <RollText>{t.landing.enterMap}</RollText>
@@ -251,7 +254,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
           {/* Tap-the-mic hint */}
           {!micTapped && stage === 'landing' && (
             <p
-              className="rr-hint absolute top-[calc(50%+56px)] left-[calc(50%+150px)] hidden font-mono text-[11px] text-[#161616]/55 uppercase lg:block"
+              className="rr-hint absolute top-[calc(50%+56px)] left-[calc(50%+150px)] hidden font-mono text-[11px] uppercase opacity-55 lg:block"
               aria-hidden="true"
             >
               ← {t.landing.micHint}
@@ -259,7 +262,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
           )}
 
           {/* Bottom-left copy */}
-          <div className="absolute inset-x-3 bottom-3 flex flex-col-reverse gap-3 sm:inset-x-5 sm:bottom-5 sm:flex-row sm:items-end sm:gap-0">
+          <div className="absolute inset-x-3 bottom-[calc(56px+env(safe-area-inset-bottom))] flex flex-col-reverse gap-3 sm:inset-x-5 sm:bottom-[calc(60px+env(safe-area-inset-bottom))] sm:flex-row sm:items-end sm:gap-0">
             <p
               className="rr-rise text-[14px] leading-[1.15] font-medium sm:w-[18vw] sm:max-w-[240px]"
               style={{ animationDelay: '420ms' }}
@@ -269,12 +272,12 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
               {t.landing.regionBottom}
             </p>
             <h1 className="max-w-[60vw] text-[36px] leading-[0.92] font-medium tracking-[-0.03em] sm:text-[clamp(40px,4.6vw,72px)]">
-              <span className="block overflow-hidden pb-[0.06em]">
+              <span className="-mt-[0.14em] block overflow-hidden pt-[0.14em] pb-[0.08em]">
                 <span className="rr-line block" style={{ animationDelay: '360ms' }}>
                   ① {t.landing.headlineTop}
                 </span>
               </span>
-              <span className="block overflow-hidden pb-[0.06em]">
+              <span className="-mt-[0.14em] block overflow-hidden pt-[0.14em] pb-[0.08em]">
                 <span className="rr-line block" style={{ animationDelay: '440ms' }}>
                   {t.landing.headlineBottom}
                 </span>
@@ -282,9 +285,20 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
             </h1>
           </div>
 
-          {/* Arcade coin cabinet */}
-          <div className="rr-rise absolute right-3 bottom-0 sm:right-5" style={{ animationDelay: '520ms' }}>
-            <ArcadeCoinSlot onClick={() => leave('submit')} t={t} className="relative" />
+          {/* Coin machine standing on the footer rule, flush with the right margin */}
+          <div
+            className="rr-rise pointer-events-auto absolute right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] sm:right-5"
+            style={{ animationDelay: '520ms' }}
+          >
+            <ArcadeCoinSlot onClick={() => leave('submit')} t={t} className="relative border-x border-t border-current" />
+          </div>
+
+          {/* Legal footer */}
+          <div
+            className="rr-rise pointer-events-auto absolute inset-x-3 bottom-0 border-t border-current pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:inset-x-5"
+            style={{ animationDelay: '560ms' }}
+          >
+            <SiteFooter locale={locale} variant="bar" />
           </div>
         </div>
       )}
@@ -292,11 +306,12 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
       {/* 5 — Intro UI */}
       {stage === 'intro' && (
         <div className="absolute inset-0 z-[5] text-[#efefef]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/lumio-logo.png?v=3"
-            alt="LUMIO"
-            className="absolute top-4 left-1/2 h-6 w-auto -translate-x-1/2 sm:top-5 sm:h-8"
+          <LumioLogo
+            className={`absolute left-1/2 -translate-x-1/2 transition-all duration-700 ease-[cubic-bezier(0.7,0,0.2,1)] ${
+              introStep === 'drop'
+                ? 'top-4 h-10 -translate-y-0 sm:top-5 sm:h-12'
+                : 'top-1/2 h-[min(22vw,150px)] -translate-y-1/2'
+            } ${introStep === 'boot' ? 'opacity-0' : 'opacity-100'}`}
           />
           <div className="absolute inset-x-0 bottom-5 flex justify-center">
             {showSkip ? (

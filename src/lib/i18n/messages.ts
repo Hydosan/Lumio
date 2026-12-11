@@ -139,8 +139,30 @@ export interface Messages {
     navCities: string;
     navSubmit: string;
     coinScreen: string;
-    replayIntro: string;
     micHint: string;
+  };
+  pages: {
+    navMap: string;
+    navShows: string;
+    navCities: string;
+    showsTitle: string;
+    citiesTitle: string;
+    citiesLede: string;
+    showsLede: string;
+    viewOnMap: string;
+    showsCount: string;
+    venuesCount: string;
+    venues: string;
+    moreAtVenue: string;
+    moreInCity: string;
+    noShows: string;
+    noShowsHint: string;
+    showNotFound: string;
+    showNotFoundBody: string;
+    cityNotFound: string;
+    fullPage: string;
+    allShows: string;
+    noShowsYet: string;
   };
 }
 
@@ -281,6 +303,29 @@ export const MESSAGES: Record<Locale, Messages> = {
         other: '其他 / 地下海报',
       },
     },
+    pages: {
+      navMap: '地图',
+      navShows: '演出',
+      navCities: '城市',
+      showsTitle: '近期演出',
+      citiesTitle: '城市',
+      citiesLede: '每座城市接下来的说唱现场。',
+      showsLede: '全国接下来的说唱现场，按日期排好。',
+      viewOnMap: '在地图上查看',
+      showsCount: '场演出',
+      venuesCount: '个场馆',
+      venues: '场馆',
+      moreAtVenue: '同场地',
+      moreInCity: '同城演出',
+      noShows: '这里暂时还没有演出。',
+      noShowsHint: '过几天再来看看，或者投币提交一场。',
+      showNotFound: '找不到这场演出',
+      showNotFoundBody: '它可能已经结束下线，或者链接有误。',
+      cityNotFound: '找不到这座城市',
+      fullPage: '演出页面',
+      allShows: '全部演出',
+      noShowsYet: '暂无演出',
+    },
     landing: {
       loading: 'LOADING...',
       skip: '跳过...',
@@ -296,7 +341,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       navCities: '城市',
       navSubmit: '投稿',
       coinScreen: '投币 提交 你的演出',
-      replayIntro: '重播开场',
       micHint: '点一下麦克风',
     },
   },
@@ -436,6 +480,29 @@ export const MESSAGES: Record<Locale, Messages> = {
         other: 'OTHER / FLYER',
       },
     },
+    pages: {
+      navMap: 'Map',
+      navShows: 'Shows',
+      navCities: 'Cities',
+      showsTitle: 'Upcoming shows',
+      citiesTitle: 'Cities',
+      citiesLede: 'What’s coming up in each city.',
+      showsLede: 'Every upcoming hip-hop show in China, by date.',
+      viewOnMap: 'View on map',
+      showsCount: 'shows',
+      venuesCount: 'venues',
+      venues: 'Venues',
+      moreAtVenue: 'Same venue',
+      moreInCity: 'More in this city',
+      noShows: 'No shows here yet.',
+      noShowsHint: 'Check back in a few days, or submit one with the coin machine.',
+      showNotFound: 'Show not found',
+      showNotFoundBody: 'It may have ended and been taken down, or the link is wrong.',
+      cityNotFound: 'City not found',
+      fullPage: 'Show page',
+      allShows: 'All shows',
+      noShowsYet: 'No shows yet',
+    },
     landing: {
       loading: 'LOADING...',
       skip: 'Skip...',
@@ -451,7 +518,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       navCities: 'CITIES',
       navSubmit: 'SUBMIT',
       coinScreen: 'INSERT COIN TO SUBMIT A SHOW',
-      replayIntro: 'Replay intro',
       micHint: 'Tap the mic',
     },
   },

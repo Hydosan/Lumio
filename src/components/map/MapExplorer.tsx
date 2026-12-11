@@ -93,7 +93,13 @@ export function MapExplorer() {
   const isDeepLink = DEEP_LINK_PARAMS.some((key) => searchParams.has(key));
   const entryStage: 'pending' | 'intro' | 'landing' | 'done' =
     entryOverride ??
-    (entrySeen === 'unknown' ? 'pending' : entrySeen === 'seen' || isDeepLink ? 'done' : 'intro');
+    (searchParams.has('home')
+      ? 'landing'
+      : entrySeen === 'unknown'
+        ? 'pending'
+        : entrySeen === 'seen' || isDeepLink
+          ? 'done'
+          : 'intro');
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -212,16 +218,19 @@ export function MapExplorer() {
       // Private mode: the landing simply shows again next visit.
     }
     document.documentElement.setAttribute('data-lumio-seen', '');
+    const langQs = locale === 'en' ? '?lang=en' : '';
+    if (action === 'shows') {
+      router.push(`/shows${langQs}`);
+      return;
+    }
+    if (action === 'cities') {
+      router.push(`/cities${langQs}`);
+      return;
+    }
     setEntryOverride('done');
-    if (action === 'cities') setOpenPopover('filters');
+    if (searchParams.has('home')) updateParams({ home: null });
     if (action === 'submit') setSubmitOpen(true);
-  }, []);
-
-  const replayIntro = useCallback(() => {
-    setOpenPopover(null);
-    setEntryKey((k) => k + 1);
-    setEntryOverride('intro');
-  }, []);
+  }, [locale, router, searchParams, updateParams]);
 
   const backToHome = useCallback(() => {
     setOpenPopover(null);
@@ -279,6 +288,12 @@ export function MapExplorer() {
             locale={locale}
             t={t}
           />
+          {/* Coin machine docked flush into the frame's bottom-right corner */}
+          <ArcadeCoinSlot
+            onClick={() => setSubmitOpen(true)}
+            t={t}
+            className="absolute right-0 bottom-0 z-20 hidden border-t border-l border-[#161616] lg:block"
+          />
         </div>
 
         {/* Sharp Industrial 3-Zone Top Bar */}
@@ -319,7 +334,6 @@ export function MapExplorer() {
             updateParams({ event: ev.slug });
           }}
           onOpenSubmit={() => setSubmitOpen(true)}
-          onReplayIntro={replayIntro}
           onBackHome={backToHome}
           openPopover={openPopover}
           onOpenPopoverChange={setOpenPopover}
@@ -358,12 +372,6 @@ export function MapExplorer() {
           t={t}
         />
 
-        {/* Coin-op machine standing on the map's bottom-right corner */}
-        <ArcadeCoinSlot
-          onClick={() => setSubmitOpen(true)}
-          t={t}
-          className="fixed right-8 bottom-5 z-20 hidden lg:block"
-        />
       </div>
 
       {/* Community Submission Modal */}

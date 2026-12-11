@@ -93,20 +93,6 @@ export function chromeMaterial(): THREE.MeshPhysicalMaterial {
   });
 }
 
-export function crimsonChromeMaterial(): THREE.MeshPhysicalMaterial {
-  return new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#d0101c'),
-    metalness: 0.82,
-    roughness: 0.14,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    iridescence: 0.35,
-    iridescenceIOR: 1.6,
-    sheen: 0.6,
-    sheenColor: new THREE.Color('#ff3a3a'),
-  });
-}
-
 /** Diamond wire-mesh alpha map for the mic grille. */
 function createGrilleTexture(): THREE.CanvasTexture {
   const size = 512;
@@ -299,64 +285,6 @@ export function createMicRig(): MicRig {
   };
 
   return { pivot, cord, coil, mic, coilLength, micLength, meshes, layout, dispose };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Map pin                                                                     */
-/* -------------------------------------------------------------------------- */
-
-/** Chunky crimson-chrome map pin (tip at y=0, head above). */
-export function createPin(): { group: THREE.Group; dispose: () => void } {
-  const mat = crimsonChromeMaterial();
-  const chrome = chromeMaterial();
-  const group = new THREE.Group();
-
-  // Teardrop lathe profile: point at bottom, ball on top
-  const pts: THREE.Vector2[] = [new THREE.Vector2(0.001, 0)];
-  const headR = 0.34;
-  const headCY = 0.78;
-  // cone flank tangent to the ball
-  const tangentAngle = Math.asin(headR / headCY);
-  const flankSteps = 18;
-  const tanY = headCY - headR * Math.sin(tangentAngle);
-  const tanR = headR * Math.cos(tangentAngle);
-  for (let i = 1; i <= flankSteps; i++) {
-    const t = i / flankSteps;
-    pts.push(new THREE.Vector2(tanR * t, tanY * t));
-  }
-  const arcSteps = 36;
-  const startA = -tangentAngle;
-  for (let i = 1; i <= arcSteps; i++) {
-    const a = startA + (i / arcSteps) * (Math.PI / 2 - startA);
-    pts.push(new THREE.Vector2(Math.max(0.001, Math.cos(a) * headR), headCY + Math.sin(a) * headR));
-  }
-  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 72), mat);
-  group.add(body);
-
-  // Chrome eyelet ring on both faces of the head
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.04, 16, 64), chrome);
-  ring.position.set(0, headCY, headR * 0.9);
-  group.add(ring);
-  const ringBack = ring.clone();
-  ringBack.position.z = -headR * 0.9;
-  group.add(ringBack);
-  const hole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.13, 0.13, headR * 1.9, 32),
-    new THREE.MeshBasicMaterial({ color: 0x050505 }),
-  );
-  hole.rotation.x = Math.PI / 2;
-  hole.position.y = headCY;
-  group.add(hole);
-
-  const dispose = () => {
-    group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
-    });
-    mat.dispose();
-    chrome.dispose();
-    (hole.material as THREE.Material).dispose();
-  };
-  return { group, dispose };
 }
 
 /* -------------------------------------------------------------------------- */

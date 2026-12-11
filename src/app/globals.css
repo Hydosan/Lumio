@@ -2,7 +2,7 @@
 
 :root {
   /* Rebellion Records Raw Paper & Matte Ink Palette */
-  --rr-paper: #e2e2e2;
+  --rr-paper: #e4e4e4;
   --rr-concrete: #c7c7c7;
   --rr-ink: #161616;
   --rr-offwhite: #efefef;
@@ -10,8 +10,8 @@
   --rr-crimson: #e51919;
 
   /* Default Paper Surface Variables */
-  --surface-bg: #e2e2e2;
-  --surface-panel: rgba(226, 226, 226, 0.94);
+  --surface-bg: #e4e4e4;
+  --surface-panel: rgba(228, 228, 228, 0.94);
   --surface-muted-fill: #d2d2d2;
   --surface-ink: #161616;
   --surface-secondary: #4a4a4a;
@@ -23,8 +23,8 @@
 }
 
 [data-surface='paper'] {
-  --surface-bg: #e2e2e2;
-  --surface-panel: rgba(226, 226, 226, 0.94);
+  --surface-bg: #e4e4e4;
+  --surface-panel: rgba(228, 228, 228, 0.94);
   --surface-muted-fill: #d2d2d2;
   --surface-ink: #161616;
   --surface-secondary: #4a4a4a;
@@ -168,7 +168,7 @@ html[data-lumio-seen] .lumio-entry-boot {
   background-color: #e4e4e4;
   background-image:
     radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
-    radial-gradient(ellipse 120% 90% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.12) 100%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0) 16%, rgba(0, 0, 0, 0) 84%, rgba(0, 0, 0, 0.07)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg fill='%23161616'%3E%3Ccircle cx='37' cy='61' r='1.1' opacity='.35'/%3E%3Ccircle cx='211' cy='23' r='.8' opacity='.3'/%3E%3Ccircle cx='388' cy='140' r='1.4' opacity='.28'/%3E%3Ccircle cx='97' cy='301' r='.9' opacity='.4'/%3E%3Ccircle cx='260' cy='212' r='1.8' opacity='.18'/%3E%3Ccircle cx='330' cy='370' r='1' opacity='.33'/%3E%3Ccircle cx='150' cy='170' r='.7' opacity='.35'/%3E%3Ccircle cx='18' cy='398' r='1.2' opacity='.25'/%3E%3Cellipse cx='300' cy='88' rx='2.4' ry='1.2' opacity='.16'/%3E%3Cellipse cx='60' cy='210' rx='1.8' ry='2.6' opacity='.12'/%3E%3C/g%3E%3C/svg%3E");
   background-size: auto, auto, 420px 420px;
 }
@@ -478,4 +478,71 @@ html[data-lumio-seen] .lumio-entry-boot {
 }
 .lumio-map-frame .mapboxgl-ctrl-top-right .mapboxgl-ctrl {
   margin: 10px 10px 0 0;
+}
+
+/* Coin machine marquee: two copies of the text scroll left in a loop */
+@keyframes rrMarquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.rr-marquee {
+  animation: rrMarquee 7s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-marquee {
+    animation: none;
+  }
+}
+
+/* City index rows: an ink block wipes in from the left on hover */
+.rr-city-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+  background: #161616;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 380ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+.rr-city-row {
+  transition: color 0ms linear 120ms;
+}
+.rr-city-row:hover::before,
+.rr-city-row:focus-visible::before {
+  transform: scaleX(1);
+}
+.rr-city-row:hover,
+.rr-city-row:focus-visible {
+  color: #efefef;
+}
+
+html {
+  background-color: #e4e4e4;
+}
+
+/* Poster wall showing behind the landing: type flips to paper so it stays readable */
+.lumio-entry .rr-landing-ui {
+  transition:
+    color 280ms ease,
+    text-shadow 280ms ease;
+}
+.lumio-entry[data-wall='on'] .rr-landing-ui,
+.lumio-entry[data-wall='on'] .rr-nav-item {
+  color: #efefef;
+  /* halo keeps light type legible over paper the burn has not reached yet */
+  text-shadow:
+    0 0 14px rgb(0 0 0 / 0.55),
+    0 1px 2px rgb(0 0 0 / 0.6);
+}
+.lumio-entry[data-wall='on'] .rr-nav-item::before {
+  background: #e51919;
+}
+.lumio-entry[data-wall='on'] .rr-btn:hover,
+.lumio-entry[data-wall='on'] .rr-btn:focus-visible {
+  background-color: #efefef;
+  color: #161616;
 }
