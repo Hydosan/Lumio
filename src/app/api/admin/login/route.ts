@@ -4,7 +4,8 @@ import {
   createAdminSessionToken,
   isAdminAuthenticated,
   isAdminConfigured,
-  verifyAdminPassword,
+  isAdminUsernameRequired,
+  verifyAdminCredentials,
 } from '@/lib/admin/auth';
 
 export async function GET(): Promise<NextResponse> {
@@ -12,6 +13,7 @@ export async function GET(): Promise<NextResponse> {
   return NextResponse.json({
     authenticated,
     configured: isAdminConfigured(),
+    usernameRequired: isAdminUsernameRequired(),
   });
 }
 
@@ -20,15 +22,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'ADMIN_NOT_CONFIGURED' }, { status: 503 });
   }
 
-  let body: { password?: string };
+  let body: { username?: unknown; password?: unknown };
   try {
-    body = (await request.json()) as { password?: string };
+    body = (await request.json()) as { username?: unknown; password?: unknown };
   } catch {
     return NextResponse.json({ error: 'INVALID_JSON' }, { status: 400 });
   }
 
-  if (!verifyAdminPassword(body.password ?? '')) {
-    return NextResponse.json({ error: 'INVALID_PASSWORD' }, { status: 401 });
+  const username = typeof body.username === 'string' ? body.username : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!verifyAdminCredentials(username, password)) {
+    return NextResponse.json({ error: 'INVALID_CREDENTIALS' }, { status: 401 });
   }
 
   const token = createAdminSessionToken();

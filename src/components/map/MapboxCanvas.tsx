@@ -487,6 +487,49 @@ function prewarmTopVenueSprites(
   runSpriteQueue(runtime, map, topGroups, 6, pinGroupsRef);
 }
 
+/**
+ * Mapbox bills web usage per map initialisation ("map load"). Tell our own
+ * server so the admin panel can show usage against the monthly free tier.
+ * Fire-and-forget: a failed beacon must never affect the map.
+ */
+function reportMapLoad(): void {
+  try {
+    const url = '/api/telemetry/map-load';
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      if (navigator.sendBeacon(url)) return;
+    }
+    void fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+const BUILD_TIME_MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
+
+/**
+ * Mapbox token: the build-time value when present, otherwise fetched once at
+ * runtime from /api/public-config (so it can live in the host's env settings).
+ */
+function useMapboxToken(): { token: string; resolved: boolean } {
+  const [runtime, setRuntime] = useState<string | null>(BUILD_TIME_MAPBOX_TOKEN ? BUILD_TIME_MAPBOX_TOKEN : null);
+  useEffect(() => {
+    if (BUILD_TIME_MAPBOX_TOKEN) return;
+    let cancelled = false;
+    fetch('/api/public-config')
+      .then((res) => (res.ok ? res.json() : { mapboxToken: '' }))
+      .then((data: { mapboxToken?: string }) => {
+        if (!cancelled) setRuntime(data.mapboxToken?.trim() ?? '');
+      })
+      .catch(() => {
+        if (!cancelled) setRuntime('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return { token: runtime ?? '', resolved: runtime !== null };
+}
+
 export function MapboxCanvas({
   events,
   selectedCity,
@@ -496,7 +539,7 @@ export function MapboxCanvas({
   onSelectEvent,
   t,
 }: MapboxCanvasProps) {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
+  const { token, resolved: tokenResolved } = useMapboxToken();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeStyleRef = useRef<MapboxStyleKey>(mapStyle);
@@ -586,6 +629,7 @@ export function MapboxCanvas({
 
         map.on('load', () => {
           if (cancelled) return;
+          reportMapLoad();
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
           setMapReady(true);
@@ -781,6 +825,10 @@ export function MapboxCanvas({
       map.flyTo({ center: [106.5, 34.0], zoom: 4.1, duration: 650, essential: true });
     }
   }, [mapReady, selectedCity, selectedEventSlug, events]);
+
+  if (!tokenResolved) {
+    return <div className="h-full w-full bg-[var(--surface-bg)]" aria-hidden="true" />;
+  }
 
   if (!token || mapError) {
     return (

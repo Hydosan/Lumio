@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -176,6 +178,20 @@ export const syncRuns = pgTable(
   ],
 );
 
+/**
+ * One row per UTC day: how many Mapbox map loads (billable `Map` inits) our
+ * site reported. Mapbox bills web maps per load on a calendar-month basis.
+ */
+export const mapboxUsageDaily = pgTable(
+  'mapbox_usage_daily',
+  {
+    day: date('day', { mode: 'string' }).primaryKey(),
+    mapLoads: integer('map_loads').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [check('mapbox_usage_daily_map_loads_nonneg', sql`${table.mapLoads} >= 0`)],
+);
+
 export type VenueRow = typeof venues.$inferSelect;
 export type NewVenueRow = typeof venues.$inferInsert;
 export type EventRow = typeof events.$inferSelect;
@@ -183,3 +199,4 @@ export type NewEventRow = typeof events.$inferInsert;
 export type EventSubmissionRow = typeof eventSubmissions.$inferSelect;
 export type FeedSourceRow = typeof feedSources.$inferSelect;
 export type SyncRunRow = typeof syncRuns.$inferSelect;
+export type MapboxUsageDailyRow = typeof mapboxUsageDaily.$inferSelect;
