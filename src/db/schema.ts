@@ -101,6 +101,7 @@ export const events = pgTable(
     index('events_published_status_start_idx').on(table.isPublished, table.status, table.startTime),
     index('events_city_start_idx').on(table.cityZh, table.startTime),
     index('events_lng_lat_idx').on(table.lng, table.lat),
+    index('events_venue_id_idx').on(table.venueId),
   ],
 );
 
@@ -132,6 +133,9 @@ export const eventSubmissions = pgTable(
   (table) => [
     index('submissions_status_created_idx').on(table.status, table.createdAt),
     index('submissions_ip_created_idx').on(table.ipHash, table.createdAt),
+    index('submissions_published_event_idx')
+      .on(table.publishedEventId)
+      .where(sql`${table.publishedEventId} IS NOT NULL`),
   ],
 );
 

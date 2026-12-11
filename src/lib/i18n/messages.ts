@@ -199,7 +199,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       coordCity: '城市中心',
     },
     list: {
-      kicker: '附近演出',
+      kicker: '近期演出',
       allShowsBack: '全部演出',
       entryPass: '/ LUMIO -CHINA /',
       seeMore: '查看详情',

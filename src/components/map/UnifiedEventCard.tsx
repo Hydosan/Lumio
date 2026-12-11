@@ -422,12 +422,12 @@ export function UnifiedEventCard({
   return (
     <section
       aria-label={t.list.kicker}
-      className="pointer-events-auto fixed bottom-3 left-3 right-3 z-20 flex max-h-[54dvh] flex-col overflow-hidden rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-xl sm:bottom-5 sm:left-5 sm:right-auto sm:max-h-[68dvh] sm:w-[392px]"
+      className="pointer-events-auto fixed bottom-3 left-3 right-3 z-20 flex max-h-[46dvh] flex-col overflow-hidden rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-xl sm:bottom-5 sm:left-5 sm:right-auto sm:max-h-[68dvh] sm:w-[392px]"
     >
       {/* Sharp Roster Header */}
       <div className="flex shrink-0 items-end justify-between border-b border-[var(--surface-border-subtle)] px-3.5 pt-3 pb-2.5">
         <div className="flex items-end gap-2">
-          <h2 className="text-[28px] leading-[0.95] font-medium tracking-[-0.03em]">
+          <h2 className="text-[22px] leading-[0.95] font-medium tracking-[-0.03em] sm:text-[28px]">
             ① {t.list.kicker}
           </h2>
           <span className="mb-1 bg-[#E51919] px-1.5 py-0.5 text-[11px] font-medium text-[#EFEFEF] tabular-nums">
@@ -464,7 +464,11 @@ export function UnifiedEventCard({
       )}
 
       {/* Infinite-Scroll Poster Grid with Rebellion Registration Dots */}
-      <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-y-auto p-4">
+      {/* Phones: one swipeable row so the map stays visible. Desktop: 2-col grid. */}
+      <div
+        ref={scrollContainerRef}
+        className="min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain p-3 sm:snap-none sm:overflow-x-hidden sm:overflow-y-auto sm:p-4"
+      >
         {loading ? (
           <div className="grid grid-cols-2 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -491,7 +495,7 @@ export function UnifiedEventCard({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="flex gap-3 sm:grid sm:grid-cols-2 sm:gap-4">
               {displayedEvents.map((ev) => (
                 <button
                   key={ev.id}
@@ -499,7 +503,7 @@ export function UnifiedEventCard({
                   onClick={() => onSelectEvent(ev)}
                   onMouseEnter={() => onHoverEvent(ev.id)}
                   onMouseLeave={() => onHoverEvent(null)}
-                  className="group flex cursor-pointer flex-col text-left focus-visible:outline-2 focus-visible:outline-[#E51919]"
+                  className="group flex w-[38vw] max-w-[180px] shrink-0 cursor-pointer snap-start flex-col text-left focus-visible:outline-2 focus-visible:outline-[#E51919] sm:w-auto sm:max-w-none"
                 >
                   {/* Signature 4-corner 5px Rebellion Registration Dots */}
                   <div className="relative w-full p-1">
@@ -548,8 +552,12 @@ export function UnifiedEventCard({
                   </div>
                 </button>
               ))}
+              <div
+                ref={sentinelRef}
+                className="h-full w-4 shrink-0 sm:col-span-2 sm:h-4 sm:w-full"
+                aria-hidden="true"
+              />
             </div>
-            <div ref={sentinelRef} className="h-4 w-full" aria-hidden="true" />
           </>
         )}
       </div>

@@ -21,29 +21,33 @@
     "deploy:cf": "vinext build && cf deploy --prebuilt"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.2",
     "@vercel/functions": "^3.13.0",
     "@vercel/schedules": "^0.0.4",
+    "@vinext/cloudflare": "^1.5.1",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.89.0",
     "mapbox-gl": "^3.37.0",
     "next": "16.5.1",
+    "postgres": "^3.4.11",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "^0.187.0",
-    "zod": "^4.6.7",
-    "vinext": "^1.4.8",
     "react-server-dom-webpack": "^19.3.1",
-    "@vinext/cloudflare": "^1.5.1"
+    "three": "^0.187.0",
+    "vinext": "^1.4.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20.19.43",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.1.0",
     "dotenv-cli": "^11.1.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
@@ -52,11 +56,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vite": "8.3.0",
-    "vitest": "^5.1.2",
-    "@vitejs/plugin-rsc": "^0.5.41",
-    "@cloudflare/vite-plugin": "^2.0.3",
-    "cf": "^1.1.0",
-    "@tailwindcss/postcss": "^4.3.5"
+    "vitest": "^5.1.2"
   },
   "type": "module"
 }

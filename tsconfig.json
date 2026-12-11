@@ -41,6 +41,7 @@
     "dist",
     ".cloudflare/output",
     ".cloudflare",
-    "workers"
+    "workers",
+    "worker"
   ]
 }

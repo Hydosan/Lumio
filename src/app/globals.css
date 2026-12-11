@@ -580,3 +580,22 @@ html[data-lumio-seen] .lumio-entry-boot {
 .mapboxgl-ctrl-attrib a {
   color: var(--surface-secondary) !important;
 }
+
+/* Keep Mapbox's logo and attribution visible (required by Mapbox's terms):
+   clear the show list (bottom-left) and the arcade cabinet (bottom-right). */
+@media (min-width: 640px) {
+  .mapboxgl-ctrl-bottom-left {
+    left: 424px !important; /* list: left 20px + 392px wide + 12px gap */
+  }
+  .mapboxgl-ctrl-bottom-right {
+    bottom: 150px !important; /* above the coin-slot cabinet */
+  }
+}
+@media (max-width: 639px) {
+  /* The show sheet covers the bottom on phones; tuck controls under the top bar. */
+  .mapboxgl-ctrl-bottom-left,
+  .mapboxgl-ctrl-bottom-right {
+    top: 72px !important;
+    bottom: auto !important;
+  }
+}

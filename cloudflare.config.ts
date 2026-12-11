@@ -3,9 +3,10 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 export default defineConfig({
   worker: defineWorker({
     name: "lumio",
-    entrypoint: "vinext/server/fetch-handler",
+    // Wraps vinext's handler with a per-request database scope.
+    entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-11",
-    // Neon's serverless driver, drizzle and the ingestion code use Node APIs;
+    // postgres.js, drizzle and the ingestion code use Node APIs;
     // nodejs_compat also exposes Worker secrets on process.env.
     compatibilityFlags: ["nodejs_compat"],
     assets: {
@@ -15,6 +16,10 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      // Pooled connection to Supabase Postgres (config: lumio-supabase).
+      HYPERDRIVE: bindings.hyperdrive({ id: "bee78448c5974c07a6399c07920fc9d2" }),
+      // DATABASE_URL is the fallback when HYPERDRIVE is absent (Supabase
+      // transaction pooler, port 6543).
       // Values are set in the Cloudflare dashboard (Worker → Settings →
       // Variables and Secrets), never in this file.
       DATABASE_URL: bindings.secret(),

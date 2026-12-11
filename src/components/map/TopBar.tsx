@@ -98,6 +98,22 @@ export function TopBar({
     () => new Map(cityCounts.map((c) => [c.cityZh, c.count])),
     [cityCounts],
   );
+
+  // Cities that actually have shows, busiest first, then featured cities with
+  // none yet — so the filter always leads with where the shows are.
+  const filterCities = useMemo(() => {
+    const byZh = new Map(CHINA_CITIES.map((c) => [c.cityZh, c]));
+    const withShows = [...cityCounts]
+      .filter((c) => c.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .map((c) => ({ cityZh: c.cityZh, cityEn: byZh.get(c.cityZh)?.cityEn ?? c.cityEn }));
+    const seen = new Set(withShows.map((c) => c.cityZh));
+    const featuredRest = FEATURED_CITIES.filter((c) => !seen.has(c.cityZh)).map((c) => ({
+      cityZh: c.cityZh,
+      cityEn: c.cityEn,
+    }));
+    return [...withShows, ...featuredRest];
+  }, [cityCounts]);
   const relativeSync = formatRelativeSync(lastSyncedAt, locale);
 
   const hasDateRange = Boolean(fromDate || toDate);
@@ -145,9 +161,7 @@ export function TopBar({
             c.cityEn.toLowerCase().includes(q) ||
             c.aliases.some((alias) => alias.toLowerCase().includes(q)),
         )
-      : [...FEATURED_CITIES].sort(
-          (a, b) => (countMap.get(b.cityZh) ?? 0) - (countMap.get(a.cityZh) ?? 0),
-        );
+      : filterCities;
 
     const nextCities: Array<Extract<SearchSuggestion, { kind: 'city' }>> = citiesPool
       .slice(0, 4)
@@ -207,7 +221,7 @@ export function TopBar({
       showSuggestions: nextShows,
       flatSuggestions: [...nextCities, ...nextArtists, ...nextShows] as SearchSuggestion[],
     };
-  }, [searchQuery, countMap, locale, suggestionEvents]);
+  }, [searchQuery, countMap, filterCities, locale, suggestionEvents]);
 
   function activateSuggestion(item: SearchSuggestion) {
     setSearchFocused(false);
@@ -441,7 +455,7 @@ export function TopBar({
           className="pointer-events-auto relative flex shrink-0 items-center gap-1.5"
         >
           {dbConfigured && (
-            <span className="mr-3 hidden h-9 items-center text-[14px] font-medium text-[var(--surface-secondary)] tabular-nums lg:inline-flex">
+            <span className="mr-1.5 hidden h-9 items-center bg-[var(--surface-panel)] px-2.5 text-[14px] font-medium text-[var(--surface-secondary)] tabular-nums backdrop-blur-xl lg:inline-flex">
               / {totalEvents} {t.header.liveCountSuffix} /
             </span>
           )}
@@ -642,7 +656,7 @@ export function TopBar({
                 >
                   {t.header.allChina}
                 </button>
-                {FEATURED_CITIES.map((city) => {
+                {filterCities.map((city) => {
                   const count = countMap.get(city.cityZh) ?? 0;
                   const active = selectedCity === city.cityZh;
                   return (
