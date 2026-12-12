@@ -15,7 +15,7 @@ const JOBS: Record<string, string> = {
   "15 20 * * *": "/api/schedules/archive-past",
 };
 
-export default {
+const cronWorker = {
   async scheduled(controller: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
     const path = JOBS[controller.cron];
     if (!path) {
@@ -32,3 +32,5 @@ export default {
     if (!res.ok) throw new Error(`${path} failed with ${res.status}`);
   },
 };
+
+export default cronWorker;
