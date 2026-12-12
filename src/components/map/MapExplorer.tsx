@@ -152,7 +152,17 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
         }
       }
       const qs = next.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      const href = qs ? `${pathname}?${qs}` : pathname;
+      if ('lang' in updates) {
+        // The server-rendered shell (html lang, metadata) follows the language
+        router.replace(href, { scroll: false });
+        return;
+      }
+      // Filters, search and the open show live only in the browser: the list
+      // fetches /api/events itself. Writing the URL directly updates
+      // useSearchParams at once, where router.replace re-rendered the whole
+      // page on the server first, so taps felt dead and quick ones were lost.
+      window.history.replaceState(null, '', href);
     },
     [pathname, router, searchParams],
   );
