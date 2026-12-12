@@ -3,7 +3,7 @@
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { AlertTriangle } from 'lucide-react';
 import type { MutableRefObject } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { resolveChinaCity } from '@/lib/cities';
 import type { EventListItem } from '@/lib/events/types';
 import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
@@ -859,9 +859,15 @@ const BUILD_TIME_MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.tri
 /**
  * Mapbox token: the build-time value when present, otherwise fetched once at
  * runtime from /api/public-config (so it can live in the host's env settings).
+ *
+ * Always starts unresolved and settles after mount: on the server
+ * process.env can hold the runtime secret while the client bundle has no
+ * build-time value, and reading it during render would make the server HTML
+ * and the first client render disagree (a hydration mismatch).
  */
 function useMapboxToken(): { token: string; resolved: boolean } {
-  const [runtime, setRuntime] = useState<string | null>(BUILD_TIME_MAPBOX_TOKEN ? BUILD_TIME_MAPBOX_TOKEN : null);
+  const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const [runtime, setRuntime] = useState<string | null>(null);
   useEffect(() => {
     if (BUILD_TIME_MAPBOX_TOKEN) return;
     let cancelled = false;
@@ -877,7 +883,13 @@ function useMapboxToken(): { token: string; resolved: boolean } {
       cancelled = true;
     };
   }, []);
+  if (!hydrated) return { token: '', resolved: false };
+  if (BUILD_TIME_MAPBOX_TOKEN) return { token: BUILD_TIME_MAPBOX_TOKEN, resolved: true };
   return { token: runtime ?? '', resolved: runtime !== null };
+}
+
+function subscribeNoop(): () => void {
+  return () => {};
 }
 
 const EMPTY_EVENTS: EventListItem[] = [];
