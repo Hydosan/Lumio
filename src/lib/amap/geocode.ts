@@ -9,6 +9,8 @@ export interface GeocodeResolveInput {
   cityZh: string;
   address?: string | null;
   venueTypeHint?: VenueType;
+  /** Coordinates (GCJ-02) the source already published for this venue. */
+  knownLocation?: { lng: number; lat: number; address?: string | null } | null;
 }
 
 export interface ResolvedVenueLocation {
@@ -272,8 +274,18 @@ export async function resolveVenueLocation(
   let resolvedPrecision: CoordPrecision = 'city_fallback';
   let amapPoiId: string | null = null;
 
-  // Tier 2: Live Amap Web Service v3 lookup
-  if (amapKey) {
+  // Tier 2a: coordinates published by the source itself (no API call)
+  const known = input.knownLocation;
+  if (known && Number.isFinite(known.lng) && Number.isFinite(known.lat)) {
+    resolvedLng = known.lng;
+    resolvedLat = known.lat;
+    resolvedAddress = known.address?.trim() || resolvedAddress;
+    resolvedPrecision = 'venue_exact';
+    metric('geocode.lookup', 1, { tier: 'source_coords', outcome: 'hit' });
+  }
+
+  // Tier 2b: Live Amap Web Service v3 lookup
+  if (amapKey && (resolvedLng === null || resolvedLat === null)) {
     try {
       if (resolvedAddress) {
         const geo = await queryAmapGeocode(resolvedAddress, cityZh, amapKey, fetchImpl);

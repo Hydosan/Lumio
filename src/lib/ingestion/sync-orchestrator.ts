@@ -1,23 +1,41 @@
 import { metric } from '@vercel/functions';
-import { and, eq, gt, isNull, lt, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '@/db';
 import {
   events,
   feedSources,
+  type EventRow,
   syncRuns,
+  venues,
   type FeedSourceRow,
   type SyncTriggerType,
 } from '@/db/schema';
 import { resolveChinaCity } from '@/lib/cities';
-import { normalizeVenueName, resolveVenueLocation, type ResolvedVenueLocation } from '@/lib/amap/geocode';
+import {
+  normalizeVenueName,
+  resolveVenueLocation,
+  type GeocodeResolveInput,
+  type ResolvedVenueLocation,
+} from '@/lib/amap/geocode';
 import { buildDedupeKey, buildEventSlug, SOURCE_PRIORITY } from './dedupe';
 import { findDuplicateEventInDb, runAutomatedDuplicateCheck } from './duplicate-check';
 import { classifyEventType, isRapEvent } from './rap-classifier';
+import { RequestBudget } from './request-budget';
+import type { ParsedShowstartEvent } from './rsshub-showstart';
 import {
-  fetchShowstartFeed,
-  parseShowstartRssXml,
-  type ParsedShowstartEvent,
-} from './rsshub-showstart';
+  activityToParsedEvent,
+  routePathToListParams,
+  ShowstartClient,
+  type ShowstartSite,
+} from './showstart-api';
+
+/**
+ * Outbound requests one sync run may make. Workers Free allows 50 per
+ * invocation; Hyperdrive queries don't count. A few are kept in reserve.
+ */
+const SUBREQUEST_BUDGET = 44;
+/** Left for AMap after Showstart lists and event pages. */
+const AMAP_RESERVE = 6;
 
 export interface SyncSummary {
   skipped: boolean;
@@ -33,8 +51,41 @@ export interface SyncSummary {
   errors: string[];
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sameTime(a: Date | null, b: Date | null): boolean {
+  return (a?.getTime() ?? null) === (b?.getTime() ?? null);
+}
+
+/** True when an upsert would write back exactly what the row already holds. */
+function isUnchanged(
+  row: EventRow,
+  item: ParsedShowstartEvent,
+  venue: ResolvedVenueLocation,
+  eventType: ReturnType<typeof classifyEventType>,
+  computedStatus: 'past' | 'upcoming',
+): boolean {
+  const status = row.status === 'cancelled' || row.status === 'sold_out' ? row.status : computedStatus;
+  const artistsCovered = item.artists.every((artist) => row.artists.includes(artist));
+  return (
+    row.source === 'showstart_rss' &&
+    row.title === item.title &&
+    artistsCovered &&
+    row.eventType === eventType &&
+    row.status === status &&
+    sameTime(row.startTime, item.startTime) &&
+    sameTime(row.endTime, item.endTime ?? row.endTime) &&
+    row.cityZh === venue.cityZh &&
+    row.venueId === venue.venueId &&
+    row.venueNameSnapshot === venue.venueName &&
+    row.addressSnapshot === (venue.address ?? row.addressSnapshot) &&
+    row.lng === venue.lng &&
+    row.lat === venue.lat &&
+    row.coordPrecision === venue.coordPrecision &&
+    row.priceMin === (item.priceMin ?? row.priceMin) &&
+    row.priceMax === (item.priceMax ?? row.priceMax) &&
+    row.posterUrl === (item.posterUrl ?? row.posterUrl) &&
+    row.description === (item.rawDescription || row.description) &&
+    row.ticketUrl === item.ticketUrl
+  );
 }
 
 export async function runShowstartSync(options: {
@@ -73,8 +124,17 @@ export async function runShowstartSync(options: {
     }
   }
 
-  // 2. Overlap guard: skip if a sync started within the last 10 minutes is still running
+  // 2. Overlap guard: skip if a sync started within the last 10 minutes is still running.
+  // Older 'running' rows belong to invocations the platform killed; close them out.
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+  await db
+    .update(syncRuns)
+    .set({
+      status: 'failed',
+      errorSummary: 'Run was stopped before it finished (time or CPU limit).',
+      finishedAt: new Date(),
+    })
+    .where(and(eq(syncRuns.status, 'running'), lt(syncRuns.startedAt, tenMinutesAgo)));
   const activeRun = await db
     .select({ id: syncRuns.id })
     .from(syncRuns)
@@ -119,73 +179,71 @@ export async function runShowstartSync(options: {
   const errors: string[] = [];
   const dedupedBySourceId = new Map<string, ParsedShowstartEvent>();
 
-  // 3. Fetch & parse feeds in small polite batches
-  const BATCH_SIZE = 3;
-  for (let i = 0; i < feedsToRun.length; i += BATCH_SIZE) {
-    const batch = feedsToRun.slice(i, i + BATCH_SIZE);
-    await Promise.all(
-      batch.map(async (feed) => {
-        try {
-          const { xml } = await fetchShowstartFeed(feed.routePath);
-          const parsedItems = parseShowstartRssXml(xml, { cityHintZh: feed.cityHintZh });
-          const rapItems = parsedItems.filter((item) =>
-            isRapEvent(item, { trustedHipHop: feed.trustedHipHop }),
-          );
+  const budget = new RequestBudget(SUBREQUEST_BUDGET);
+  const client = new ShowstartClient(budget.wrap(fetch));
+  // AMap free keys reject bursts, so its calls are spaced out.
+  const amapFetch = budget.wrap(fetch, { minIntervalMs: 350 });
 
-          for (const item of rapItems) {
-            if (!dedupedBySourceId.has(item.sourceEventId)) {
-              dedupedBySourceId.set(item.sourceEventId, item);
-            }
-          }
+  // 3. Pull each feed straight from Showstart's API (one shared token)
+  for (const feed of feedsToRun) {
+    try {
+      const params = routePathToListParams(feed.routePath);
+      if (!params) throw new Error(`Unsupported route path ${feed.routePath}`);
+      const maxPages = params.keyword ? 1 : params.cityCode === '0' ? 6 : 2;
+      const activities = await client.listAll(params, maxPages);
+      const parsedItems = activities
+        .map((item) => activityToParsedEvent(item, { cityHintZh: feed.cityHintZh }))
+        .filter((item): item is ParsedShowstartEvent => item !== null);
+      const rapItems = parsedItems.filter((item) =>
+        isRapEvent(item, { trustedHipHop: feed.trustedHipHop }),
+      );
 
-          feedsSucceeded += 1;
-          await db
-            .update(feedSources)
-            .set({
-              lastFetchedAt: new Date(),
-              lastStatus: 'ok',
-              lastError: null,
-              itemCount: rapItems.length,
-              updatedAt: new Date(),
-            })
-            .where(eq(feedSources.id, feed.id));
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          errors.push(`${feed.name}: ${message}`);
-          await db
-            .update(feedSources)
-            .set({
-              lastFetchedAt: new Date(),
-              lastStatus: 'error',
-              lastError: message.slice(0, 500),
-              updatedAt: new Date(),
-            })
-            .where(eq(feedSources.id, feed.id));
+      for (const item of rapItems) {
+        if (!dedupedBySourceId.has(item.sourceEventId)) {
+          dedupedBySourceId.set(item.sourceEventId, item);
         }
-      }),
-    );
+      }
 
-    if (i + BATCH_SIZE < feedsToRun.length) {
-      await sleep(250);
+      feedsSucceeded += 1;
+      await db
+        .update(feedSources)
+        .set({
+          lastFetchedAt: new Date(),
+          lastStatus: 'ok',
+          lastError: null,
+          itemCount: rapItems.length,
+          updatedAt: new Date(),
+        })
+        .where(eq(feedSources.id, feed.id));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      errors.push(`${feed.name}: ${message}`);
+      await db
+        .update(feedSources)
+        .set({
+          lastFetchedAt: new Date(),
+          lastStatus: 'error',
+          lastError: message.slice(0, 500),
+          updatedAt: new Date(),
+        })
+        .where(eq(feedSources.id, feed.id));
     }
   }
 
-  // 4. Geocode unique venues once (bounded concurrency) & upsert events
+  // 4. Resolve each venue once, then upsert events
   let eventsInserted = 0;
   let eventsUpdated = 0;
   const now = new Date();
   const uniqueEvents = Array.from(dedupedBySourceId.values());
 
   const venueCache = new Map<string, ResolvedVenueLocation>();
-  const uniqueVenueInputs = new Map<
-    string,
-    { venueName: string; cityZh: string; venueTypeHint: 'livehouse' | 'arena' | 'outdoor' }
-  >();
+  const uniqueVenueInputs = new Map<string, GeocodeResolveInput & { firstEventId: string; firstStartMs: number }>();
 
   for (const item of uniqueEvents) {
     const canonicalCity = resolveChinaCity(item.cityZh)?.cityZh ?? item.cityZh.trim();
     const venueKey = `${canonicalCity}|${normalizeVenueName(item.venueName)}`;
-    if (!uniqueVenueInputs.has(venueKey)) {
+    const existing = uniqueVenueInputs.get(venueKey);
+    if (!existing) {
       const eventType = classifyEventType(item.title, item.venueName);
       const venueTypeHint =
         eventType === 'festival' ? 'outdoor' : eventType === 'concert' ? 'arena' : 'livehouse';
@@ -193,10 +251,62 @@ export async function runShowstartSync(options: {
         venueName: item.venueName,
         cityZh: canonicalCity,
         venueTypeHint,
+        firstEventId: item.sourceEventId,
+        firstStartMs: item.startTime.getTime(),
       });
+    } else if (item.startTime.getTime() < existing.firstStartMs) {
+      existing.firstEventId = item.sourceEventId;
+      existing.firstStartMs = item.startTime.getTime();
     }
   }
 
+  // One read of the venue table serves every cache lookup in this run.
+  const venueRows = await db.select().from(venues);
+  const venueRowByKey = new Map(venueRows.map((row) => [`${row.cityZh}|${row.normalizedName}`, row]));
+  // Venues already pinned precisely need no lookups at all.
+  const preciseVenueKeys = new Set(
+    venueRows.filter((row) => row.coordPrecision !== 'city_fallback').map((row) => `${row.cityZh}|${row.normalizedName}`),
+  );
+
+  // Showstart event pages carry the venue's coordinates. Soonest shows first;
+  // whatever doesn't fit in this run's budget is fetched on the next run.
+  const needsLookup = Array.from(uniqueVenueInputs.entries())
+    .filter(([key]) => !preciseVenueKeys.has(key))
+    .sort((a, b) => a[1].firstStartMs - b[1].firstStartMs);
+  const siteBudget = Math.max(0, budget.remaining - AMAP_RESERVE);
+  const siteTargets = needsLookup.slice(0, siteBudget);
+  const SITE_BATCH = 4;
+  for (let i = 0; i < siteTargets.length; i += SITE_BATCH) {
+    await Promise.all(
+      siteTargets.slice(i, i + SITE_BATCH).map(async ([, input]) => {
+        try {
+          const site: ShowstartSite | null = await client.fetchEventSite(input.firstEventId);
+          if (site) input.knownLocation = { lng: site.lng, lat: site.lat, address: site.address };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`Venue page ${input.cityZh}/${input.venueName}: ${msg}`);
+        }
+      }),
+    );
+  }
+
+  const geocodeDeps = {
+    fetchImpl: amapFetch,
+    findCachedVenue: async (cityZh: string, normalizedName: string) =>
+      venueRowByKey.get(`${cityZh}|${normalizedName}`) ?? null,
+  };
+
+  // Existing rows for these Showstart ids, fetched in one query.
+  const sourceIds = uniqueEvents.map((item) => item.sourceEventId);
+  const existingRows =
+    sourceIds.length > 0
+      ? await db
+          .select()
+          .from(events)
+          .where(and(eq(events.source, 'showstart_rss'), inArray(events.sourceEventId, sourceIds)))
+      : [];
+  const existingBySourceId = new Map(existingRows.map((row) => [row.sourceEventId ?? '', row]));
+  const unchangedIds: string[] = [];
   const venueEntries = Array.from(uniqueVenueInputs.entries());
   const WORKER_BATCH = 4;
   for (let i = 0; i < venueEntries.length; i += WORKER_BATCH) {
@@ -204,7 +314,7 @@ export async function runShowstartSync(options: {
     await Promise.all(
       batch.map(async ([venueKey, input]) => {
         try {
-          const resolved = await resolveVenueLocation(input);
+          const resolved = await resolveVenueLocation(input, geocodeDeps);
           venueCache.set(venueKey, resolved);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -224,12 +334,15 @@ export async function runShowstartSync(options: {
           const venueKey = `${canonicalCity}|${normalizeVenueName(item.venueName)}`;
           const venue =
             venueCache.get(venueKey) ??
-            (await resolveVenueLocation({
-              venueName: item.venueName,
-              cityZh: canonicalCity,
-              venueTypeHint:
-                eventType === 'festival' ? 'outdoor' : eventType === 'concert' ? 'arena' : 'livehouse',
-            }));
+            (await resolveVenueLocation(
+              {
+                venueName: item.venueName,
+                cityZh: canonicalCity,
+                venueTypeHint:
+                  eventType === 'festival' ? 'outdoor' : eventType === 'concert' ? 'arena' : 'livehouse',
+              },
+              geocodeDeps,
+            ));
 
           const dedupeKey = buildDedupeKey({
             cityZh: venue.cityZh,
@@ -245,21 +358,20 @@ export async function runShowstartSync(options: {
             dedupeKey,
           });
 
-          const existing = await db
-            .select()
-            .from(events)
-            .where(
-              or(
-                and(eq(events.source, 'showstart_rss'), eq(events.sourceEventId, item.sourceEventId)),
-                eq(events.dedupeKey, dedupeKey),
-              ),
-            )
-            .limit(1);
-
           const effectiveEndMs = item.endTime
             ? item.endTime.getTime()
             : item.startTime.getTime() + 6 * 60 * 60 * 1000;
           const computedStatus = effectiveEndMs < now.getTime() ? 'past' : 'upcoming';
+
+          const known = existingBySourceId.get(item.sourceEventId);
+          if (known && isUnchanged(known, item, venue, eventType, computedStatus)) {
+            unchangedIds.push(known.id);
+            return;
+          }
+
+          const existing = known
+            ? [known]
+            : await db.select().from(events).where(eq(events.dedupeKey, dedupeKey)).limit(1);
 
           const fuzzyMatch =
             existing.length === 0
@@ -362,6 +474,15 @@ export async function runShowstartSync(options: {
         }
       }),
     );
+  }
+
+  if (unchangedIds.length > 0) {
+    try {
+      await db.update(events).set({ lastSeenAt: now }).where(inArray(events.id, unchangedIds));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      errors.push(`Touch unchanged events: ${msg}`);
+    }
   }
 
   let duplicatesRemoved = 0;
