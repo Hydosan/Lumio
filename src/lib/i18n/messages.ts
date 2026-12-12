@@ -114,13 +114,6 @@ export interface Messages {
     successTitle: string;
     successBody: string;
     submitAnother: string;
-    insertCoinTitle: string;
-    insertCoinSub: string;
-    coinModalKicker: string;
-    coinModalTitle: string;
-    coinReady: string;
-    coinAccepted: string;
-    putCoinBtn: string;
     skipToForm: string;
     platforms: Record<'damai' | 'maoyan' | 'showstart' | 'xiaohongshu' | 'wechat' | 'other', string>;
   };
@@ -138,7 +131,6 @@ export interface Messages {
     navShows: string;
     navCities: string;
     navSubmit: string;
-    coinScreen: string;
     micHint: string;
   };
   pages: {
@@ -163,6 +155,28 @@ export interface Messages {
     fullPage: string;
     allShows: string;
     noShowsYet: string;
+    navSubmit: string;
+    submitTitle: string;
+    submitLede: string;
+    filterCity: string;
+    filterDate: string;
+    filterType: string;
+    filterPrice: string;
+    allCities: string;
+    anyTime: string;
+    anyType: string;
+    anyPrice: string;
+    priceFree: string;
+    priceUnder: string;
+    searchPlaceholder: string;
+    searchBtn: string;
+    clearFilters: string;
+    matchingShows: string;
+    noMatches: string;
+    noMatchesHint: string;
+    expandPoster: string;
+    closePoster: string;
+    zoomPoster: string;
   };
 }
 
@@ -286,13 +300,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       successTitle: '提交成功',
       successBody: '已进入审核队列，通过后将自动查重并上架地图。',
       submitAnother: '继续提交',
-      insertCoinTitle: '投币 / 提交演出',
-      insertCoinSub: 'INSERT COIN · SUBMIT',
-      coinModalKicker: '/ LUMIO 街机投币口 /',
-      coinModalTitle: '投入硬币解锁演出提交',
-      coinReady: 'CREDIT 00 · 等待投币',
-      coinAccepted: 'CREDIT 01 · 已解锁！',
-      putCoinBtn: '投入硬币',
       skipToForm: '直接填写表单',
       platforms: {
         damai: '大麦 DAMAI',
@@ -318,13 +325,35 @@ export const MESSAGES: Record<Locale, Messages> = {
       moreAtVenue: '同场地',
       moreInCity: '同城演出',
       noShows: '这里暂时还没有演出。',
-      noShowsHint: '过几天再来看看，或者投币提交一场。',
+      noShowsHint: '过几天再来看看，或者投稿一场。',
       showNotFound: '找不到这场演出',
       showNotFoundBody: '它可能已经结束下线，或者链接有误。',
       cityNotFound: '找不到这座城市',
       fullPage: '演出页面',
       allShows: '全部演出',
       noShowsYet: '暂无演出',
+      navSubmit: '投稿',
+      submitTitle: '投稿一场演出',
+      submitLede: '知道一场还没上 LUMIO 的说唱现场？填好下面的信息，审核通过后就会出现在地图上。',
+      filterCity: '城市',
+      filterDate: '时间',
+      filterType: '类型',
+      filterPrice: '票价',
+      allCities: '全部城市',
+      anyTime: '全部时间',
+      anyType: '全部类型',
+      anyPrice: '不限',
+      priceFree: '免费',
+      priceUnder: '{n} 元以下',
+      searchPlaceholder: '搜索歌手、巡演或场馆…',
+      searchBtn: '搜索',
+      clearFilters: '清除筛选',
+      matchingShows: '场符合',
+      noMatches: '没有符合条件的演出。',
+      noMatchesHint: '换个城市或时间试试，或者清除筛选。',
+      expandPoster: '放大海报',
+      closePoster: '关闭',
+      zoomPoster: '点按放大',
     },
     landing: {
       loading: 'LOADING...',
@@ -340,7 +369,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       navShows: '近期演出',
       navCities: '城市',
       navSubmit: '投稿',
-      coinScreen: '投币 提交 你的演出',
       micHint: '点一下麦克风',
     },
   },
@@ -463,13 +491,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       successTitle: 'SUBMITTED',
       successBody: 'Your show is in the moderation queue.',
       submitAnother: 'SUBMIT ANOTHER',
-      insertCoinTitle: 'INSERT COIN',
-      insertCoinSub: 'SUBMIT A SHOW',
-      coinModalKicker: '/ LUMIO ARCADE SLOT /',
-      coinModalTitle: 'DROP A COIN TO SUBMIT A SHOW',
-      coinReady: 'CREDIT 00 · READY',
-      coinAccepted: 'CREDIT 01 · UNLOCKED',
-      putCoinBtn: 'PUT COIN IN',
       skipToForm: 'SKIP TO FORM',
       platforms: {
         damai: 'DAMAI (大麦)',
@@ -495,13 +516,35 @@ export const MESSAGES: Record<Locale, Messages> = {
       moreAtVenue: 'Same venue',
       moreInCity: 'More in this city',
       noShows: 'No shows here yet.',
-      noShowsHint: 'Check back in a few days, or submit one with the coin machine.',
+      noShowsHint: 'Check back in a few days, or submit one.',
       showNotFound: 'Show not found',
       showNotFoundBody: 'It may have ended and been taken down, or the link is wrong.',
       cityNotFound: 'City not found',
       fullPage: 'Show page',
       allShows: 'All shows',
       noShowsYet: 'No shows yet',
+      navSubmit: 'Submit',
+      submitTitle: 'Submit a show',
+      submitLede: 'Know a hip-hop show that isn’t on LUMIO yet? Fill in the details below and it goes on the map once it’s checked.',
+      filterCity: 'City',
+      filterDate: 'When',
+      filterType: 'Type',
+      filterPrice: 'Price',
+      allCities: 'All cities',
+      anyTime: 'Any time',
+      anyType: 'Any type',
+      anyPrice: 'Any',
+      priceFree: 'Free',
+      priceUnder: 'Under ¥{n}',
+      searchPlaceholder: 'Search artists, tours or venues…',
+      searchBtn: 'Search',
+      clearFilters: 'Clear filters',
+      matchingShows: 'matching',
+      noMatches: 'No shows match these filters.',
+      noMatchesHint: 'Try another city or date, or clear the filters.',
+      expandPoster: 'Enlarge poster',
+      closePoster: 'Close',
+      zoomPoster: 'Tap to zoom',
     },
     landing: {
       loading: 'LOADING...',
@@ -517,7 +560,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       navShows: 'SHOWS',
       navCities: 'CITIES',
       navSubmit: 'SUBMIT',
-      coinScreen: 'INSERT COIN TO SUBMIT A SHOW',
       micHint: 'Tap the mic',
     },
   },

@@ -18,6 +18,7 @@ import {
   formatPriceRange,
 } from './formatters';
 import { PosterFrame } from './PosterFrame';
+import { ExpandablePoster } from '../site/ExpandablePoster';
 import { RollText } from '../ui/RollText';
 
 interface ShowRailProps {
@@ -126,6 +127,45 @@ function ShowCard({
   );
 }
 
+/** Phone and tablet card: small poster beside the text, so the rail stays short. */
+function CompactShowCard({
+  ev,
+  locale,
+  t,
+  onSelect,
+}: {
+  ev: EventListItem;
+  locale: Locale;
+  t: Messages;
+  onSelect: (ev: EventListItem) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(ev)}
+      className="group flex w-[248px] shrink-0 snap-start cursor-pointer gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E51919] sm:w-[300px]"
+    >
+      <div className="relative w-[68px] shrink-0 p-1 sm:w-[88px]">
+        <RegistrationDots />
+        <PosterFrame posterUrl={ev.posterUrl} title={ev.title} imageWidth={120} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col py-0.5">
+        <div className="flex items-baseline justify-between gap-2 text-[12px] font-medium tabular-nums">
+          <span className="shrink-0 text-[#E51919]">{formatEditorialDate(ev.startTime, locale)}</span>
+          <span className="truncate text-[#161616]/60">{locale === 'zh' ? ev.cityZh : ev.cityEn}</span>
+        </div>
+        <div className="mt-1 line-clamp-2 text-[15px] leading-[1.15] font-medium tracking-[-0.01em] text-[#161616] sm:text-[16px]">
+          {ev.title}
+        </div>
+        <div className="mt-auto truncate pt-1 text-[12px] text-[#161616]/60">{ev.venueName}</div>
+        <div className="truncate text-[12px] font-medium tabular-nums">
+          {formatPriceRange(ev.priceMin, ev.priceMax, t, locale)}
+        </div>
+      </div>
+    </button>
+  );
+}
+
 export function ShowRail({
   events,
   loading,
@@ -157,6 +197,21 @@ export function ShowRail({
   });
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const shellRef = useRef<HTMLElement | null>(null);
+  const hasSelection = selectedEvent !== null;
+
+  // Phones and tablets: the map frame ends just above the rail, however tall
+  // the rail is (chips, detail view), so nothing is hidden behind it
+  useEffect(() => {
+    const shell = shellRef.current;
+    const host = shell?.closest('main');
+    if (!shell || !host || isDesktop) return;
+    const ro = new ResizeObserver(() => {
+      host.style.setProperty('--rail-h', `${Math.round(shell.getBoundingClientRect().height)}px`);
+    });
+    ro.observe(shell);
+    return () => ro.disconnect();
+  }, [isDesktop, hasSelection]);
 
   const visibleCount = batchState.total === events.length ? batchState.count : INITIAL_BATCH;
   const displayed = useMemo(() => events.slice(0, visibleCount), [events, visibleCount]);
@@ -236,8 +291,8 @@ export function ShowRail({
     later: t.list.groupLater,
   };
 
-  const shell = `pointer-events-auto fixed z-20 flex flex-col bg-[var(--rr-paper)] text-[#161616] inset-x-0 bottom-0 border-t border-[#161616] transition-[height] duration-300 ease-[cubic-bezier(0.7,0,0.2,1)] lg:top-[65px] lg:right-auto lg:h-auto lg:w-[400px] lg:border-t-0 ${
-    selectedEvent ? 'h-[78dvh]' : 'h-[40dvh]'
+  const shell = `pointer-events-auto fixed z-20 flex flex-col bg-[var(--rr-paper)] text-[#161616] inset-x-0 bottom-0 border-t border-[#161616] lg:top-[65px] lg:right-auto lg:h-auto lg:w-[400px] lg:border-t-0 ${
+    selectedEvent ? 'h-[64dvh]' : 'h-auto'
   }`;
 
   // ── Detail view: the selected show, printed on the same paper ──
@@ -245,7 +300,7 @@ export function ShowRail({
     const ev = selectedEvent;
     const isXhs = ev.sourcePlatform === 'xiaohongshu';
     return (
-      <section aria-label={ev.title} className={shell}>
+      <section ref={shellRef} aria-label={ev.title} className={shell}>
         <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-3 pb-2 sm:px-5">
           <button
             type="button"
@@ -274,13 +329,15 @@ export function ShowRail({
           <div className="grid grid-cols-[minmax(0,38%)_minmax(0,1fr)] gap-4 pt-2 lg:grid-cols-1">
             <div className="relative p-1">
               <RegistrationDots />
-              <PosterFrame
-                posterUrl={ev.posterUrl}
-                title={ev.title}
-                serial={buildTicketSerial(ev)}
-                imageWidth={720}
-                priority
-              />
+              <ExpandablePoster posterUrl={ev.posterUrl} title={ev.title} locale={locale}>
+                <PosterFrame
+                  posterUrl={ev.posterUrl}
+                  title={ev.title}
+                  serial={buildTicketSerial(ev)}
+                  imageWidth={720}
+                  priority
+                />
+              </ExpandablePoster>
             </div>
             <div className="min-w-0">
               <p className="text-[14px] font-medium text-[#E51919] tabular-nums">
@@ -414,7 +471,7 @@ export function ShowRail({
       : null;
 
   return (
-    <section aria-label={t.list.kicker} className={shell}>
+    <section ref={shellRef} aria-label={t.list.kicker} className={shell}>
       <div className="shrink-0 px-3 pt-3 sm:px-5 lg:pt-5">
         <div className="flex items-end justify-between gap-3">
           <h2 className="text-[26px] leading-[0.92] font-medium tracking-[-0.03em] lg:text-[clamp(36px,3vw,44px)]">
@@ -425,14 +482,14 @@ export function ShowRail({
           </span>
         </div>
         {activeChips.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap [&::-webkit-scrollbar]:hidden">
             {activeChips.map((chip) => (
               <button
                 key={chip.key}
                 type="button"
                 onClick={chip.onClear}
                 aria-label={`${chip.label} ×`}
-                className="inline-flex cursor-pointer items-center gap-1 border border-[#161616] px-2 py-0.5 text-[13px] font-medium transition-colors hover:border-[#E51919] hover:text-[#E51919]"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 border border-[#161616] px-2 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors hover:border-[#E51919] hover:text-[#E51919]"
               >
                 <span>{chip.label}</span>
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -448,20 +505,30 @@ export function ShowRail({
         className={
           isDesktop
             ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6'
-            : 'min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]'
+            : 'snap-x snap-mandatory scroll-px-3 overflow-x-auto overflow-y-hidden overscroll-x-contain px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] [scrollbar-width:none] sm:scroll-px-5 sm:px-5 [&::-webkit-scrollbar]:hidden'
         }
       >
         {loading ? (
-          <div className={isDesktop ? 'grid grid-cols-2 gap-x-4 gap-y-6 pt-4' : 'flex h-full gap-3'}>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className={isDesktop ? 'space-y-2' : 'w-[30vw] max-w-[140px] shrink-0 space-y-2'}>
-                <div className="aspect-[4/5] animate-pulse bg-[#161616]/10" />
-                <div className="h-3 w-2/3 animate-pulse bg-[#161616]/10" />
-              </div>
-            ))}
+          <div className={isDesktop ? 'grid grid-cols-2 gap-x-4 gap-y-6 pt-4' : 'flex gap-4'}>
+            {Array.from({ length: 4 }).map((_, i) =>
+              isDesktop ? (
+                <div key={i} className="space-y-2">
+                  <div className="aspect-[4/5] animate-pulse bg-[#161616]/10" />
+                  <div className="h-3 w-2/3 animate-pulse bg-[#161616]/10" />
+                </div>
+              ) : (
+                <div key={i} className="flex w-[248px] shrink-0 gap-3 sm:w-[300px]">
+                  <div className="aspect-[4/5] w-[68px] animate-pulse bg-[#161616]/10 sm:w-[88px]" />
+                  <div className="flex-1 space-y-2 pt-1">
+                    <div className="h-3 w-1/2 animate-pulse bg-[#161616]/10" />
+                    <div className="h-4 w-full animate-pulse bg-[#161616]/10" />
+                  </div>
+                </div>
+              ),
+            )}
           </div>
         ) : emptyState ? (
-          <div className="max-w-[320px] pt-4">
+          <div className="max-w-[320px] pt-1 pb-2 lg:pt-4">
             <p className="text-[18px] leading-tight font-medium tracking-[-0.02em]">{emptyState.title}</p>
             <p className="mt-1.5 text-[13px] leading-relaxed text-[#161616]/65">{emptyState.body}</p>
           </div>
@@ -483,17 +550,9 @@ export function ShowRail({
             <div ref={sentinelRef} className="h-4 w-full" aria-hidden="true" />
           </>
         ) : (
-          <div className="flex gap-3">
+          <div className="flex gap-4">
             {displayed.map((ev) => (
-              <ShowCard
-                key={ev.id}
-                ev={ev}
-                locale={locale}
-                t={t}
-                onSelect={onSelectEvent}
-                onHover={onHoverEvent}
-                className="w-[30vw] max-w-[140px] shrink-0 snap-start"
-              />
+              <CompactShowCard key={ev.id} ev={ev} locale={locale} t={t} onSelect={onSelectEvent} />
             ))}
             <div ref={sentinelRef} className="w-4 shrink-0" aria-hidden="true" />
           </div>

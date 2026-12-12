@@ -21,6 +21,7 @@ const MAPBOX_STYLE_URLS: Record<MapboxStyleKey, string> = {
 };
 
 const LOADING_ICON_ID = 'lumio-pin-loading';
+const SELECTED_ICON_ID = 'lumio-selected-mark';
 const DEFAULT_ICON_ID = 'lumio-pin-default';
 
 interface MapboxCanvasProps {
@@ -144,22 +145,29 @@ function toGeoJson(
  * Top-level Mapbox zoom interpolate expression so poster sprites scale smoothly
  * as the user zooms closer and cap cleanly above zoom 14.5.
  */
-function buildIconSizeExpression(activeKey: string) {
+function buildIconSizeExpression(activeKey: string, scale = 1) {
+  const stop = (active: number, rest: number) => ['case', ['==', ['get', 'key'], activeKey], active * scale, rest * scale];
   return [
     'interpolate',
     ['linear'],
     ['zoom'],
     4.5,
-    ['case', ['==', ['get', 'key'], activeKey], 0.56, 0.48],
+    stop(0.56, 0.48),
     7.5,
-    ['case', ['==', ['get', 'key'], activeKey], 0.76, 0.66],
+    stop(0.76, 0.66),
     10.0,
-    ['case', ['==', ['get', 'key'], activeKey], 1.0, 0.88],
+    stop(1.0, 0.88),
     12.5,
-    ['case', ['==', ['get', 'key'], activeKey], 1.26, 1.12],
+    stop(1.26, 1.12),
     14.5,
-    ['case', ['==', ['get', 'key'], activeKey], 1.46, 1.32],
+    stop(1.46, 1.32),
   ];
+}
+
+/** Phones get smaller posters on the map so streets and labels stay readable. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function posterScale(map: any): number {
+  return (map?.getContainer?.().clientWidth ?? 1024) < 640 ? 0.66 : 1;
 }
 
 /** Cluster disc radius, growing with how many venues it holds. */
@@ -214,6 +222,113 @@ function createLoadingPinImageData(): ImageData {
   ctx.fillRect(w / 2 - 4, h / 2 - 4, 8, 8);
 
   return ctx.getImageData(0, 0, w, h);
+}
+
+/** Crimson registration target (circle, cross hairs, ink centre) for the selected venue. */
+function createCrosshairImageData(): ImageData {
+  const size = 112;
+  const c = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.strokeStyle = '#E51919';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(c, c, 30, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of [
+    [c, 4, c, c - 14],
+    [c, c + 14, c, size - 4],
+    [4, c, c - 14, c],
+    [c + 14, c, size - 4, c],
+  ]) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#161616';
+  ctx.fillRect(c - 5, c - 5, 10, 10);
+  return ctx.getImageData(0, 0, size, size);
+}
+
+const PAPER = '#e4e4e4';
+const INK = '#161616';
+
+/**
+ * Recolours the basemap to the site's paper and ink, puts labels in Chinese
+ * for the Chinese site, thins out labels on small screens and adds 3D
+ * buildings from zoom 14. Runs after every style load.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function styleBasemap(map: any, styleKey: MapboxStyleKey, locale: Locale) {
+  const style = map.getStyle?.();
+  if (!style?.layers) return;
+  const small = window.matchMedia('(max-width: 1023px)').matches;
+  const paper = styleKey === 'paper';
+  let firstSymbolId: string | undefined;
+
+  for (const layer of style.layers as Array<{ id: string; type: string; layout?: Record<string, unknown> }>) {
+    const id = layer.id;
+    if (id.startsWith('rapmap-')) continue; // our own layers keep their colours
+    try {
+      if (layer.type === 'symbol') {
+        firstSymbolId ??= id;
+        const field = layer.layout?.['text-field'];
+        if (locale === 'zh' && field) {
+          const zh = JSON.stringify(field).replaceAll('"name_en"', '"name_zh-Hans"');
+          if (zh !== JSON.stringify(field)) map.setLayoutProperty(id, 'text-field', JSON.parse(zh));
+        }
+        // Phones: drop the busiest label sets so cities and posters stay legible
+        if (small && /^(poi-label|transit-label|airport-label|natural-point-label|natural-line-label|road-label|waterway-label|state-label)/.test(id)) {
+          map.setLayoutProperty(id, 'visibility', 'none');
+        }
+        if (paper && field) {
+          const major = /settlement-major|country-label|settlement-subdivision/.test(id);
+          map.setPaintProperty(id, 'text-color', major ? INK : 'rgba(22,22,22,0.62)');
+          map.setPaintProperty(id, 'text-halo-color', PAPER);
+          map.setPaintProperty(id, 'text-halo-width', 1.4);
+        }
+        continue;
+      }
+      if (!paper) continue;
+      if (layer.type === 'background') map.setPaintProperty(id, 'background-color', PAPER);
+      else if (layer.type === 'fill' && /water/.test(id)) map.setPaintProperty(id, 'fill-color', '#c8c8c8');
+      else if (layer.type === 'fill' && /building/.test(id)) map.setPaintProperty(id, 'fill-color', '#d3d3d3');
+      else if (layer.type === 'fill' && /land|park|national/.test(id)) map.setPaintProperty(id, 'fill-color', '#dcdcdc');
+      else if (layer.type === 'line' && /water/.test(id)) map.setPaintProperty(id, 'line-color', '#c8c8c8');
+      else if (layer.type === 'line' && /admin-0-boundary-bg/.test(id)) map.setPaintProperty(id, 'line-color', 'rgba(22,22,22,0.06)');
+      else if (layer.type === 'line' && /admin-0/.test(id)) map.setPaintProperty(id, 'line-color', INK);
+      else if (layer.type === 'line' && /admin-1/.test(id)) map.setPaintProperty(id, 'line-color', 'rgba(22,22,22,0.35)');
+      else if (layer.type === 'line' && /road|bridge|tunnel/.test(id)) map.setPaintProperty(id, 'line-color', '#f4f4f4');
+    } catch {
+      // A layer without that property: leave it as the style made it
+    }
+  }
+
+  if (!map.getLayer('rapmap-3d-buildings') && map.getSource('composite')) {
+    const ramp = (prop: string) => ['interpolate', ['linear'], ['zoom'], 14, 0, 15, ['get', prop]];
+    map.addLayer(
+      {
+        id: 'rapmap-3d-buildings',
+        source: 'composite',
+        'source-layer': 'building',
+        filter: ['==', 'extrude', 'true'],
+        type: 'fill-extrusion',
+        minzoom: 14,
+        paint: {
+          'fill-extrusion-color': styleKey === 'dark' ? '#2a2a2a' : styleKey === 'paper' ? '#d0d0d0' : '#cfcac2',
+          'fill-extrusion-height': ramp('height'),
+          'fill-extrusion-base': ramp('min_height'),
+          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      },
+      firstSymbolId,
+    );
+  }
 }
 
 /** High-resolution 176x216 (2x HiDPI = 88x108 logical) Rebellion-framed poster sprite. */
@@ -353,56 +468,24 @@ function ensureVenueLayers(
   const isVenue = ['!', ['has', 'point_count']];
   const hasSoon = ['>', ['get', 'soon'], 0];
 
-  // Glow under every cluster, hotter where shows are imminent
-  if (!map.getLayer('rapmap-cluster-glow')) {
+  // Tonight's venues: a soft crimson glow under the dot that flickers now and
+  // then like a neon sign (driven by the flicker timer in MapboxCanvas)
+  if (!map.getLayer('rapmap-venue-live')) {
     map.addLayer({
-      id: 'rapmap-cluster-glow',
-      type: 'circle',
-      source: 'rapmap-venues',
-      filter: isCluster,
-      paint: {
-        'circle-color': '#E51919',
-        'circle-blur': 0.85,
-        'circle-radius': ['*', CLUSTER_RADIUS, 1.9],
-        'circle-opacity': ['case', hasSoon, 0.32, 0.14],
-      },
-    });
-  }
-
-  // Sonar ring that expands out of each cluster (animated in MapboxCanvas)
-  if (!map.getLayer('rapmap-cluster-pulse')) {
-    map.addLayer({
-      id: 'rapmap-cluster-pulse',
-      type: 'circle',
-      source: 'rapmap-venues',
-      filter: isCluster,
-      paint: {
-        'circle-color': 'rgba(0,0,0,0)',
-        'circle-radius': CLUSTER_RADIUS,
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': ['case', hasSoon, '#E51919', '#161616'],
-        'circle-stroke-opacity': 0,
-      },
-    });
-  }
-
-  // Ground dot under each venue's poster; imminent shows get a pulsing ring
-  if (!map.getLayer('rapmap-venue-pulse')) {
-    map.addLayer({
-      id: 'rapmap-venue-pulse',
+      id: 'rapmap-venue-live',
       type: 'circle',
       source: 'rapmap-venues',
       filter: ['all', isVenue, hasSoon],
       paint: {
-        'circle-color': 'rgba(229,25,25,0.12)',
-        'circle-radius': 8,
-        'circle-stroke-width': 1.5,
-        'circle-stroke-color': '#E51919',
-        'circle-stroke-opacity': 0,
-        'circle-opacity': 0,
+        'circle-color': '#E51919',
+        'circle-blur': 0.9,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 9, 12, 16],
+        'circle-opacity': 0.45,
+        'circle-opacity-transition': { duration: 60 },
       },
     });
   }
+
   if (!map.getLayer('rapmap-venue-dot')) {
     map.addLayer({
       id: 'rapmap-venue-dot',
@@ -411,25 +494,47 @@ function ensureVenueLayers(
       filter: isVenue,
       paint: {
         'circle-color': ['case', hasSoon, '#E51919', '#161616'],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3, 12, 5],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 3.5, 12, 5.5],
         'circle-stroke-width': 1.5,
         'circle-stroke-color': '#EFEFEF',
       },
     });
   }
 
-  // Radar rings around the selected show's venue
-  if (!map.getLayer('rapmap-selected-ring')) {
+  // Registration-mark crosshair on the selected show's venue
+  if (!map.hasImage(SELECTED_ICON_ID)) {
+    map.addImage(SELECTED_ICON_ID, createCrosshairImageData(), { pixelRatio: 2 });
+  }
+  if (!map.getLayer('rapmap-selected-mark')) {
     map.addLayer({
-      id: 'rapmap-selected-ring',
-      type: 'circle',
+      id: 'rapmap-selected-mark',
+      type: 'symbol',
       source: 'rapmap-selected',
+      layout: {
+        'icon-image': SELECTED_ICON_ID,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
       paint: {
-        'circle-color': 'rgba(0,0,0,0)',
-        'circle-radius': 14,
-        'circle-stroke-width': 2,
-        'circle-stroke-color': '#E51919',
-        'circle-stroke-opacity': 0.9,
+        'icon-opacity': 1,
+        'icon-opacity-transition': { duration: 300 },
+      },
+    });
+  }
+
+  // Misprinted offset under each cluster, like a riso print slightly out of
+  // register: crimson where a show is imminent, grey otherwise
+  if (!map.getLayer('rapmap-cluster-offset')) {
+    map.addLayer({
+      id: 'rapmap-cluster-offset',
+      type: 'circle',
+      source: 'rapmap-venues',
+      filter: isCluster,
+      paint: {
+        'circle-color': ['case', hasSoon, '#E51919', 'rgba(22,22,22,0.22)'],
+        'circle-radius': CLUSTER_RADIUS,
+        'circle-translate': [3, 3],
+        'circle-translate-anchor': 'viewport',
       },
     });
   }
@@ -442,8 +547,8 @@ function ensureVenueLayers(
       filter: isCluster,
       paint: {
         'circle-color': '#161616',
-        'circle-stroke-color': ['case', hasSoon, '#E51919', '#EFEFEF'],
-        'circle-stroke-width': 2,
+        'circle-stroke-color': '#EFEFEF',
+        'circle-stroke-width': 1.5,
         'circle-radius': CLUSTER_RADIUS,
         'circle-radius-transition': { duration: 300 },
       },
@@ -478,14 +583,16 @@ function ensureVenueLayers(
         'icon-image': ['get', 'iconId'],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
-        'icon-size': buildIconSizeExpression(activeKeyRef.current),
+        'icon-size': buildIconSizeExpression(activeKeyRef.current, posterScale(map)),
         // Posters stand just above their ground dot, like a flyer on a post
         'icon-anchor': 'bottom',
         'icon-offset': [0, -10],
       },
       paint: {
         'icon-opacity': 1,
-        'icon-opacity-transition': { duration: 500 },
+        'icon-opacity-transition': { duration: 450 },
+        'icon-translate': [0, 0],
+        'icon-translate-transition': { duration: 450 },
       },
     });
   }
@@ -613,6 +720,14 @@ function reportMapLoad(): void {
   }
 }
 
+// The Mapbox library is ~1.9 MB: start downloading it the moment the map
+// mounts, alongside the token and poster fetches, not after them.
+let mapboxModulePromise: Promise<typeof import('mapbox-gl')> | null = null;
+function loadMapbox() {
+  mapboxModulePromise ??= import('mapbox-gl');
+  return mapboxModulePromise;
+}
+
 const BUILD_TIME_MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
 
 /**
@@ -646,9 +761,18 @@ export function MapboxCanvas({
   hoveredEventId,
   mapStyle,
   onSelectEvent,
+  locale,
   t,
 }: MapboxCanvasProps) {
   const { token, resolved: tokenResolved } = useMapboxToken();
+  const localeRef = useRef(locale);
+  const selectedCameraRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    void loadMapbox();
+  }, []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeStyleRef = useRef<MapboxStyleKey>(mapStyle);
@@ -708,17 +832,14 @@ export function MapboxCanvas({
 
     async function initMapbox() {
       try {
-        try {
-          const res = await fetch(DEFAULT_POSTER_URL);
-          if (res.ok && !cancelled) {
-            const blob = await res.blob();
-            runtime.defaultBitmap = await createImageBitmap(blob);
-          }
-        } catch {
-          // Ignore optional default bitmap preload failure
-        }
-
-        const mapboxModule = await import('mapbox-gl');
+        const defaultBitmapTask = fetch(DEFAULT_POSTER_URL)
+          .then(async (res) => {
+            if (res.ok && !cancelled) runtime.defaultBitmap = await createImageBitmap(await res.blob());
+          })
+          .catch(() => {
+            // The fallback poster is optional
+          });
+        const [mapboxModule] = await Promise.all([loadMapbox(), defaultBitmapTask]);
         const mapboxgl = mapboxModule.default;
         if (cancelled || !containerRef.current) return;
 
@@ -729,21 +850,24 @@ export function MapboxCanvas({
           style: MAPBOX_STYLE_URLS[activeStyleRef.current],
           projection: 'mercator',
           // Opens slightly pulled back and tilted; the camera then settles in
-          center: [106.5, 34.0],
-          zoom: 3.3,
-          pitch: 24,
-          bearing: -10,
+          center: [112, 31.5],
+          zoom: 3.6,
+          pitch: 0,
+          bearing: 0,
           attributionControl: false,
         });
 
-        // Controls live inside the framed map window: zoom top-right, and the
-        // Mapbox logo + attribution side by side along the bottom-left edge.
-        map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
-        map.addControl(new mapboxgl.AttributionControl(), 'bottom-left');
+        // Controls live inside the framed map window: zoom top-right on
+        // desktop (phones pinch), and the Mapbox logo + attribution along the
+        // bottom-left edge, collapsed to an (i) on small screens.
+        const desktop = window.matchMedia('(min-width: 1024px)').matches;
+        if (desktop) map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+        map.addControl(new mapboxgl.AttributionControl({ compact: !desktop }), 'bottom-left');
 
         map.on('load', () => {
           if (cancelled) return;
           reportMapLoad();
+          styleBasemap(map, activeStyleRef.current, localeRef.current);
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
           setMapReady(true);
@@ -754,6 +878,7 @@ export function MapboxCanvas({
 
         map.on('style.load', () => {
           if (cancelled) return;
+          styleBasemap(map, activeStyleRef.current, localeRef.current);
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
           loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
@@ -866,6 +991,46 @@ export function MapboxCanvas({
     };
   }, [token]);
 
+  // The frame changes height on phones (rail list ↔ show detail): keep the
+  // canvas the frame's size, centred on the same place
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!mapReady || !el) return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const map = spriteRuntimeRef.current.map;
+        if (!map) return;
+        map.resize();
+        // A selected venue stays in the middle of the (now shorter or taller)
+        // frame. A fly-to fixes its screen point when it starts, so one begun
+        // before the resize would land off-centre: restart it from here.
+        const target = selectedCameraRef.current;
+        if (target) {
+          map.stop();
+          map.easeTo({ ...target, duration: prefersReducedMotion() ? 0 : 500 });
+        }
+      });
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [mapReady]);
+
+  // Language switch: reload the style so labels come back in the new language
+  useEffect(() => {
+    const runtime = spriteRuntimeRef.current;
+    const map = runtime.map;
+    if (localeRef.current === locale) return;
+    localeRef.current = locale;
+    if (!mapReady || !map) return;
+    runtime.registeredIcons.clear();
+    map.setStyle(MAPBOX_STYLE_URLS[activeStyleRef.current], { diff: false });
+  }, [mapReady, locale]);
+
   // Switch Mapbox basemap style dynamically
   useEffect(() => {
     const runtime = spriteRuntimeRef.current;
@@ -874,7 +1039,7 @@ export function MapboxCanvas({
     if (activeStyleRef.current === mapStyle) return;
     activeStyleRef.current = mapStyle;
     runtime.registeredIcons.clear();
-    map.setStyle(MAPBOX_STYLE_URLS[mapStyle]);
+    map.setStyle(MAPBOX_STYLE_URLS[mapStyle], { diff: false });
   }, [mapReady, mapStyle]);
 
   // Update GeoJSON data when filtered events change
@@ -884,12 +1049,18 @@ export function MapboxCanvas({
     if (!mapReady || !map) return;
     // Filter changes: posters dip out and fade back in with the new set
     if (map.getLayer('rapmap-unclustered-posters') && !prefersReducedMotion()) {
-      map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity-transition', { duration: 0 });
-      map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity', 0);
+      // Posters drop onto their posts with the new set
+      const layer = 'rapmap-unclustered-posters';
+      map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 0 });
+      map.setPaintProperty(layer, 'icon-translate-transition', { duration: 0 });
+      map.setPaintProperty(layer, 'icon-opacity', 0);
+      map.setPaintProperty(layer, 'icon-translate', [0, -16]);
       requestAnimationFrame(() => {
-        if (!map.getLayer('rapmap-unclustered-posters')) return;
-        map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity-transition', { duration: 500 });
-        map.setPaintProperty('rapmap-unclustered-posters', 'icon-opacity', 1);
+        if (!map.getLayer(layer)) return;
+        map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 450 });
+        map.setPaintProperty(layer, 'icon-translate-transition', { duration: 450 });
+        map.setPaintProperty(layer, 'icon-opacity', 1);
+        map.setPaintProperty(layer, 'icon-translate', [0, 0]);
       });
     }
     ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
@@ -905,7 +1076,7 @@ export function MapboxCanvas({
       map.setLayoutProperty(
         'rapmap-unclustered-posters',
         'icon-size',
-        buildIconSizeExpression(activeKey),
+        buildIconSizeExpression(activeKey, posterScale(map)),
       );
     }
   }, [mapReady, activeKey]);
@@ -924,18 +1095,30 @@ export function MapboxCanvas({
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const selectedSource = map.getSource('rapmap-selected') as any;
-    const setSelected = (coords: [number, number] | null) =>
+    const setSelected = (coords: [number, number] | null) => {
+      if (!coords) selectedCameraRef.current = null;
       selectedSource?.setData({
         type: 'FeatureCollection',
         features: coords ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: coords }, properties: {} }] : [],
       });
+    };
 
     if (selectedEventSlug) {
       const target = events.find((e) => e.slug === selectedEventSlug);
       if (target) {
         const wgs = gcj02ToWgs84(target.lng, target.lat);
         setSelected([wgs.lng, wgs.lat]);
-        move({ center: [wgs.lng, wgs.lat], zoom: 13, pitch: 48, bearing: -14 }, 1500);
+        // Exact venues: close and tilted so the 3D blocks around it stand up;
+        // city-centre fallbacks stay further out
+        const exact = target.coordPrecision !== 'city_fallback';
+        const camera = {
+          center: [wgs.lng, wgs.lat] as [number, number],
+          zoom: exact ? 15.4 : 12.4,
+          pitch: exact ? 58 : 36,
+          bearing: -18,
+        };
+        selectedCameraRef.current = camera;
+        move(camera, 1600);
         return;
       }
     }
@@ -950,42 +1133,55 @@ export function MapboxCanvas({
       }
     }
 
-    move({ center: [106.5, 34.0], zoom: 4.1, pitch: 0, bearing: 0 }, 2200);
-  }, [mapReady, selectedCity, selectedEventSlug, events]);
+    // Overview: frame wherever the shows are, not a fixed view of all China
+    if (pinGroups.length > 0) {
+      // Trim the far outliers (one show in Ürümqi shouldn't zoom the whole
+      // country out on a phone): frame the middle 90% of venues
+      const lngs = pinGroups.map((g) => g.wgsLng).sort((a, b) => a - b);
+      const lats = pinGroups.map((g) => g.wgsLat).sort((a, b) => a - b);
+      const trim = pinGroups.length >= 12 ? Math.floor(pinGroups.length * 0.05) : 0;
+      const minLng = lngs[trim];
+      const maxLng = lngs[lngs.length - 1 - trim];
+      const minLat = lats[trim];
+      const maxLat = lats[lats.length - 1 - trim];
+      const small = map.getContainer().clientWidth < 640;
+      const camera = map.cameraForBounds(
+        [
+          [minLng, minLat],
+          [maxLng, maxLat],
+        ],
+        { padding: small ? 28 : 64, maxZoom: 9 },
+      );
+      if (camera) {
+        move({ ...camera, pitch: 0, bearing: 0 }, 1800);
+        return;
+      }
+    }
+    move({ center: [112, 31.5], zoom: 4.1, pitch: 0, bearing: 0 }, 1800);
+  }, [mapReady, selectedCity, selectedEventSlug, events, pinGroups]);
 
-  // Living map: sonar rings out of clusters, pulses under imminent shows and
-  // a radar sweep around the selected venue. ~30fps, paused when hidden.
+  // Tonight's venues flicker now and then like a neon sign: a few quick
+  // on/off beats every few seconds. The map only redraws during the beats.
   useEffect(() => {
     const runtime = spriteRuntimeRef.current;
     if (!mapReady || !runtime.map || prefersReducedMotion()) return;
-    let raf = 0;
-    let last = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (document.hidden || now - last < 33) return;
-      last = now;
+    let timer: ReturnType<typeof setTimeout>;
+    const beats = [0.08, 0.5, 0.12, 0.45];
+    const setGlow = (v: number) => {
       const map = runtime.map;
-      if (!map || !map.getLayer('rapmap-cluster-pulse')) return;
-      const t = (now - start) / 1000;
-      const clusterPhase = (t % 2.2) / 2.2;
-      const venuePhase = ((t + 0.6) % 1.6) / 1.6;
-      const ringPhase = (t % 1.4) / 1.4;
-      const ease = (x: number) => 1 - Math.pow(1 - x, 3);
+      if (!map || document.hidden || !map.getLayer('rapmap-venue-live')) return;
       try {
-        map.setPaintProperty('rapmap-cluster-pulse', 'circle-radius', ['*', CLUSTER_RADIUS, 1 + ease(clusterPhase) * 1.3]);
-        map.setPaintProperty('rapmap-cluster-pulse', 'circle-stroke-opacity', (1 - clusterPhase) * 0.85);
-        map.setPaintProperty('rapmap-venue-pulse', 'circle-radius', 5 + ease(venuePhase) * 18);
-        map.setPaintProperty('rapmap-venue-pulse', 'circle-stroke-opacity', (1 - venuePhase) * 0.9);
-        map.setPaintProperty('rapmap-venue-pulse', 'circle-opacity', (1 - venuePhase) * 0.8);
-        map.setPaintProperty('rapmap-selected-ring', 'circle-radius', 10 + ease(ringPhase) * 34);
-        map.setPaintProperty('rapmap-selected-ring', 'circle-stroke-opacity', 1 - ringPhase);
+        map.setPaintProperty('rapmap-venue-live', 'circle-opacity', v);
       } catch {
-        // Style is reloading (basemap switch); the next frame picks back up.
+        // Style reloading (basemap switch)
       }
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const flicker = () => {
+      beats.forEach((v, i) => setTimeout(() => setGlow(v), i * 90));
+      timer = setTimeout(flicker, 2600 + Math.random() * 3800);
+    };
+    timer = setTimeout(flicker, 1800);
+    return () => clearTimeout(timer);
   }, [mapReady]);
 
   if (!tokenResolved) {

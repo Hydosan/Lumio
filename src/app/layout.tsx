@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist_Mono, Inter_Tight, Pixelify_Sans } from 'next/font/google';
+import { Geist_Mono, Inter_Tight } from 'next/font/google';
 import './globals.css';
 
 // Clean grotesk in the Neue Montreal family of feel: medium weight, tight, mixed case.
@@ -12,12 +12,6 @@ const interTight = Inter_Tight({
 const geistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
-});
-
-const pixelifySans = Pixelify_Sans({
-  variable: '--font-pixel',
-  subsets: ['latin'],
-  weight: ['400', '600'],
 });
 
 export const metadata: Metadata = {
@@ -39,6 +33,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // App-like: no pinch or double-tap zoom on phones (the map and the poster
+  // viewer handle their own zoom)
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
   themeColor: '#e4e4e4',
 };
@@ -48,14 +46,16 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html
       lang="zh-CN"
       suppressHydrationWarning
-      className={`${interTight.variable} ${geistMono.variable} ${pixelifySans.variable} h-full antialiased`}
+      className={`${interTight.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[#e4e4e4] text-[#161616] selection:bg-[#E51919] selection:text-[#EFEFEF]">
         {/* Before first paint: returning visitors skip the intro placeholder (no black flash). */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('lumio:entry-seen'))document.documentElement.setAttribute('data-lumio-seen','')}catch(e){}",
+              "try{if(localStorage.getItem('lumio:entry-seen'))document.documentElement.setAttribute('data-lumio-seen','')}catch(e){}" +
+              // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly
+              "document.addEventListener('gesturestart',function(e){e.preventDefault()},{passive:false});",
           }}
         />
         {children}

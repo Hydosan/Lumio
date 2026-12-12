@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   DATE_PRESETS,
   EVENT_TYPE_FILTERS,
@@ -11,9 +11,7 @@ import {
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
 import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
-import { EntrySequence, type EntryAction } from '../landing/EntrySequence';
-import { SubmitEventModal } from '../submit/SubmitEventModal';
-import { ArcadeCoinSlot } from './ArcadeCoinSlot';
+import type { EntryAction } from '../landing/EntrySequence';
 import { MapboxCanvas, type MapboxStyleKey } from './MapboxCanvas';
 import { TopBar } from './TopBar';
 import { ShowRail } from './ShowRail';
@@ -27,6 +25,15 @@ function parseTypeFilter(raw: string | null): EventTypeFilter {
 }
 
 const ENTRY_SEEN_KEY = 'lumio:entry-seen';
+
+// The intro and landing (three.js, WebGL scenes) load only when they will
+// show, so returning visitors who go straight to the map never download them.
+const loadEntrySequence = () => import('../landing/EntrySequence');
+const EntrySequence = lazy(() => loadEntrySequence().then((m) => ({ default: m.EntrySequence })));
+// First visit: start fetching it right away, in parallel with hydration
+if (typeof document !== 'undefined' && !document.documentElement.hasAttribute('data-lumio-seen')) {
+  void loadEntrySequence();
+}
 const DEEP_LINK_PARAMS = ['event', 'q', 'city', 'type', 'date', 'from', 'to'];
 
 /** Reads the "entry seen" flag without a hydration mismatch (server: unknown). */
@@ -81,7 +88,6 @@ export function MapExplorer() {
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
   const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
   const [openPopover, setOpenPopover] = useState<'filters' | 'settings' | null>(null);
-  const [submitOpen, setSubmitOpen] = useState(false);
 
   const surface = mapStyle === 'paper' ? 'paper' : 'ink';
 
@@ -178,13 +184,11 @@ export function MapExplorer() {
     return () => controller.abort();
   }, [queryKey, selectedCity, selectedType, selectedDate, fromDate, toDate, urlQuery]);
 
-  // Escape key hierarchy: modal -> popovers -> detail view
+  // Escape key hierarchy: popovers -> detail view
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
-      if (submitOpen) {
-        setSubmitOpen(false);
-      } else if (openPopover) {
+      if (openPopover) {
         setOpenPopover(null);
       } else if (selectedEventSlug) {
         updateParams({ event: null });
@@ -192,7 +196,7 @@ export function MapExplorer() {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [submitOpen, openPopover, selectedEventSlug, updateParams]);
+  }, [openPopover, selectedEventSlug, updateParams]);
 
   const selectedEvent = useMemo(
     () => events.find((e) => e.slug === selectedEventSlug) ?? null,
@@ -218,19 +222,30 @@ export function MapExplorer() {
       // Private mode: the landing simply shows again next visit.
     }
     document.documentElement.setAttribute('data-lumio-seen', '');
-    const langQs = locale === 'en' ? '?lang=en' : '';
-    if (action === 'shows') {
-      router.push(`/shows${langQs}`);
-      return;
-    }
-    if (action === 'cities') {
-      router.push(`/cities${langQs}`);
+    if (action !== 'map') {
+      router.push(`/${action}${locale === 'en' ? '?lang=en' : ''}`);
       return;
     }
     setEntryOverride('done');
     if (searchParams.has('home')) updateParams({ home: null });
-    if (action === 'submit') setSubmitOpen(true);
   }, [locale, router, searchParams, updateParams]);
+
+  const openSubmitPage = useCallback(() => {
+    router.push(`/submit${locale === 'en' ? '?lang=en' : ''}`);
+  }, [locale, router]);
+
+  // While the landing is up, warm the pages its menu leads to
+  const landingVisible = entryStage === 'intro' || entryStage === 'landing';
+  useEffect(() => {
+    if (!landingVisible) return;
+    for (const path of ['/shows', '/cities', '/submit']) {
+      try {
+        router.prefetch(path);
+      } catch {
+        // Prefetch is only a speed-up
+      }
+    }
+  }, [landingVisible, router]);
 
   const backToHome = useCallback(() => {
     setOpenPopover(null);
@@ -254,7 +269,7 @@ export function MapExplorer() {
   return (
     <main
       data-surface="paper"
-      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--rr-paper)] text-[#161616]"
+      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--rr-paper)] text-[#161616] [--rail-h:calc(178px+env(safe-area-inset-bottom))] sm:[--rail-h:calc(206px+env(safe-area-inset-bottom))]"
     >
       {/* 16mm animated film grain texture */}
       <div className="rr-grain" aria-hidden="true" />
@@ -264,7 +279,7 @@ export function MapExplorer() {
         {/* The map, framed like a print pinned to the page */}
         <div
           data-surface={surface}
-          className="lumio-map-frame fixed top-[100px] right-3 bottom-[calc(40dvh+12px)] left-3 z-0 border border-[#161616] bg-[var(--surface-bg)] lg:top-20 lg:right-5 lg:bottom-5 lg:left-[400px]"
+          className="lumio-map-frame fixed top-[calc(100px+env(safe-area-inset-top))] right-3 bottom-[calc(var(--rail-h)+12px)] left-3 z-0 border border-[#161616] bg-[var(--surface-bg)] lg:top-20 lg:right-5 lg:bottom-5 lg:left-[400px]"
         >
           {(['-top-[3px] -left-[3px]', '-top-[3px] -right-[3px]', '-bottom-[3px] -left-[3px]', '-right-[3px] -bottom-[3px]'] as const).map(
             (pos) => (
@@ -287,12 +302,6 @@ export function MapExplorer() {
             }}
             locale={locale}
             t={t}
-          />
-          {/* Coin machine docked flush into the frame's bottom-right corner */}
-          <ArcadeCoinSlot
-            onClick={() => setSubmitOpen(true)}
-            t={t}
-            className="absolute right-0 bottom-0 z-20 hidden border-t border-l border-[#161616] lg:block"
           />
         </div>
 
@@ -333,7 +342,7 @@ export function MapExplorer() {
             setOpenPopover(null);
             updateParams({ event: ev.slug });
           }}
-          onOpenSubmit={() => setSubmitOpen(true)}
+          onOpenSubmit={openSubmitPage}
           onBackHome={backToHome}
           openPopover={openPopover}
           onOpenPopoverChange={setOpenPopover}
@@ -374,29 +383,29 @@ export function MapExplorer() {
 
       </div>
 
-      {/* Community Submission Modal */}
-      <SubmitEventModal
-        open={submitOpen}
-        onClose={() => setSubmitOpen(false)}
-        defaultCity={selectedCity}
-        locale={locale}
-        t={t}
-      />
-
       {/* First-visit intro loader + landing hero, in front of the live map */}
       {entryStage === 'pending' && (
         <div className="lumio-entry-boot fixed inset-0 z-[60] bg-[#050505]" aria-hidden="true" />
       )}
       {(entryStage === 'intro' || entryStage === 'landing') && (
-        <EntrySequence
-          key={entryKey}
-          startAt={entryStage}
-          locale={locale}
-          onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
-          t={t}
-          posters={entryPosters}
-          onEnter={handleEnter}
-        />
+        <Suspense
+          fallback={
+            <div
+              className={`fixed inset-0 z-[60] ${entryStage === 'intro' ? 'bg-[#050505]' : 'rr-paper'}`}
+              aria-hidden="true"
+            />
+          }
+        >
+          <EntrySequence
+            key={entryKey}
+            startAt={entryStage}
+            locale={locale}
+            onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
+            t={t}
+            posters={entryPosters}
+            onEnter={handleEnter}
+          />
+        </Suspense>
       )}
     </main>
   );

@@ -14,8 +14,8 @@ function contactLine(locale: Locale): string {
     return locale === 'zh' ? `邮箱：${CONTACT_EMAIL}` : `Email: ${CONTACT_EMAIL}`;
   }
   return locale === 'zh'
-    ? '目前请通过网站右下角的投币机提交表单联系我们，在备注里写明你的请求和回复方式。'
-    : 'For now, reach us through the coin machine’s submission form: put your request and how to reach you in the notes.';
+    ? '目前请通过投稿页（/submit）的表单联系我们，在备注里写明你的请求和回复方式。'
+    : 'For now, reach us through the submission form at /submit: put your request and how to reach you in the notes.';
 }
 
 export function getLegalDoc(key: LegalKey, locale: Locale): LegalDoc {
@@ -29,7 +29,7 @@ export function getLegalDoc(key: LegalKey, locale: Locale): LegalDoc {
           heading: '我们收集什么',
           body: [
             '浏览网站不需要账号，我们不收集姓名、手机号或邮箱。',
-            '你投币提交演出时，我们保存你填写的演出信息（标题、艺人、时间、城市、场馆、票价、链接、备注），以及经过单向哈希处理的 IP 地址，只用于限制刷屏提交。原始 IP 不会被保存。',
+            '你通过投稿表单提交演出时，我们保存你填写的演出信息（标题、艺人、时间、城市、场馆、票价、链接、备注），以及经过单向哈希处理的 IP 地址，只用于限制刷屏提交。原始 IP 不会被保存。',
             '地图每加载一次，我们会给当天的计数加一，用来掌握地图服务的用量。这个计数不包含任何能识别你的信息。',
           ],
         },
@@ -131,7 +131,7 @@ export function getLegalDoc(key: LegalKey, locale: Locale): LegalDoc {
           heading: 'What we collect',
           body: [
             'Browsing needs no account. We do not collect your name, phone number or email.',
-            'When you submit a show with the coin machine, we store the show details you enter (title, artists, time, city, venue, price, link, notes) and a one-way hash of your IP address, used only to limit spam. We never store the raw IP.',
+            'When you submit a show through the submission form, we store the show details you enter (title, artists, time, city, venue, price, link, notes) and a one-way hash of your IP address, used only to limit spam. We never store the raw IP.',
             'Each time the map loads, we add one to that day’s counter so we can keep an eye on map usage. The counter holds nothing that identifies you.',
           ],
         },

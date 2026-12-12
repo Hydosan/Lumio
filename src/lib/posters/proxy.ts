@@ -1,10 +1,11 @@
-export type PosterWidthBucket = 120 | 360 | 720;
+export type PosterWidthBucket = 120 | 360 | 720 | 1080;
 
 export const DEFAULT_POSTER_URL = '/default-poster-cn.webp';
 
 export function normalizePosterWidth(raw: string | number | null | undefined): PosterWidthBucket {
   const n = typeof raw === 'number' ? raw : Number(raw);
   if (n <= 160 && Number.isFinite(n) && n > 0) return 120;
+  if (n >= 900 && Number.isFinite(n)) return 1080;
   if (n >= 540 && Number.isFinite(n)) return 720;
   return 360;
 }

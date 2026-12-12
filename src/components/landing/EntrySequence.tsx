@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Locale, Messages } from '@/lib/i18n';
 import { LumioLogo } from '../brand/LumioLogo';
-import { ArcadeCoinSlot } from '../map/ArcadeCoinSlot';
 import { SiteFooter } from '../site/SiteFooter';
 import { BurnReveal } from '../three/BurnReveal';
 import { HeroScene, type HeroPhase } from '../three/HeroScene';
@@ -21,7 +20,7 @@ interface EntrySequenceProps {
   t: Messages;
   /** Poster URLs for the burn-reveal wall (same-origin only). */
   posters: string[];
-  /** Called once the exit wipe has finished. */
+  /** `map`: called once the exit wipe has finished. Other pages: straight away. */
   onEnter: (action: EntryAction) => void;
 }
 
@@ -104,6 +103,12 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
     (action: EntryAction) => {
       if (leavingRef.current) return;
       leavingRef.current = true;
+      // Shows, cities and submit are their own pages: go straight there, with
+      // the landing still on screen, instead of wiping away to the map first
+      if (action !== 'map') {
+        onEnter(action);
+        return;
+      }
       setIntroStep('drop');
       setStage('leaving');
       setHoveredNav(null);
@@ -271,7 +276,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
               <br />
               {t.landing.regionBottom}
             </p>
-            <h1 className="max-w-[60vw] text-[36px] leading-[0.92] font-medium tracking-[-0.03em] sm:text-[clamp(40px,4.6vw,72px)]">
+            <h1 className="max-w-[86vw] text-[clamp(32px,10vw,44px)] leading-[0.92] font-medium tracking-[-0.03em] sm:max-w-[60vw] sm:text-[clamp(40px,calc(2.6vw+2.8vh),84px)]">
               <span className="-mt-[0.14em] block overflow-hidden pt-[0.14em] pb-[0.08em]">
                 <span className="rr-line block" style={{ animationDelay: '360ms' }}>
                   ① {t.landing.headlineTop}
@@ -283,14 +288,6 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
                 </span>
               </span>
             </h1>
-          </div>
-
-          {/* Coin machine standing on the footer rule, flush with the right margin */}
-          <div
-            className="rr-rise pointer-events-auto absolute right-3 bottom-[calc(40px+env(safe-area-inset-bottom))] sm:right-5"
-            style={{ animationDelay: '520ms' }}
-          >
-            <ArcadeCoinSlot onClick={() => leave('submit')} t={t} className="relative border-x border-t border-current" />
           </div>
 
           {/* Legal footer */}

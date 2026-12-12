@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
+import { ExpandablePoster } from '@/components/site/ExpandablePoster';
 import { PosterFrame } from '@/components/map/PosterFrame';
 import {
   buildTicketSerial,
@@ -75,7 +76,9 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               <span aria-hidden="true" className={`${DOT} top-0 right-0`} />
               <span aria-hidden="true" className={`${DOT} bottom-0 left-0`} />
               <span aria-hidden="true" className={`${DOT} right-0 bottom-0`} />
-              <PosterFrame posterUrl={show.posterUrl} title={show.title} imageWidth={720} priority />
+              <ExpandablePoster posterUrl={show.posterUrl} title={show.title} locale={locale}>
+                <PosterFrame posterUrl={show.posterUrl} title={show.title} imageWidth={720} priority />
+              </ExpandablePoster>
             </div>
           </div>
 

@@ -270,6 +270,8 @@ export function TopBar({
       ? activeSuggestionIdx
       : -1;
 
+  const langQs = locale === 'en' ? '?lang=en' : '';
+
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-30 bg-[var(--rr-paper)] pt-[env(safe-area-inset-top)] text-[#161616]">
@@ -306,6 +308,20 @@ export function TopBar({
 
           {/* Right: language, filters, settings */}
           <div ref={buttonsRef} className="flex shrink-0 items-center gap-2 sm:gap-4">
+            {/* Shows, cities and submit are their own pages */}
+            <nav aria-label="LUMIO" className="hidden items-center gap-4 text-[14px] font-medium sm:flex lg:hidden xl:flex">
+              {(
+                [
+                  ['/shows', t.pages.navShows],
+                  ['/cities', t.pages.navCities],
+                  ['/submit', t.pages.navSubmit],
+                ] as const
+              ).map(([href, label]) => (
+                <Link key={href} href={`${href}${langQs}`} className="group hover:text-[#E51919]">
+                  <RollText>{label}</RollText>
+                </Link>
+              ))}
+            </nav>
             <div className="hidden items-center gap-1.5 text-[14px] font-medium sm:flex">
               {(['zh', 'en'] as const).map((lng, i) => (
                 <span key={lng} className="flex items-center gap-1.5">
@@ -721,7 +737,7 @@ export function TopBar({
         {openPopover === 'settings' && (
           <section
             aria-label={t.header.settingsLabel}
-            className="panel-enter fixed top-[100px] right-3 left-3 z-40 lg:top-[72px] space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
+            className="panel-enter fixed top-[calc(100px+env(safe-area-inset-top))] right-3 left-3 z-40 lg:top-[72px] max-h-[calc(100dvh-112px)] overflow-y-auto space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--surface-border-subtle)] pb-2.5">
               <span className="text-sm font-semibold tracking-tight">
@@ -792,8 +808,27 @@ export function TopBar({
               </div>
             </div>
 
-            {/* Submit & Admin Links */}
+            {/* The site's other pages */}
             <div className="grid grid-cols-2 gap-2 border-t border-[var(--surface-border-subtle)] pt-3">
+              {(
+                [
+                  ['/shows', t.pages.navShows],
+                  ['/cities', t.pages.navCities],
+                ] as const
+              ).map(([href, label]) => (
+                <Link
+                  key={href}
+                  href={`${href}${langQs}`}
+                  onClick={() => onOpenPopoverChange(null)}
+                  className="rr-btn group inline-flex h-10 items-center justify-center border border-[#161616] text-[14px] font-medium"
+                >
+                  <RollText>{label}</RollText>
+                </Link>
+              ))}
+            </div>
+
+            {/* Submit & Admin Links */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {

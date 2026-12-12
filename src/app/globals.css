@@ -55,16 +55,24 @@
   --color-foreground: var(--surface-ink);
   --font-sans: var(--font-display), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-pixel: var(--font-pixel), var(--font-geist-mono), monospace;
 }
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   background-color: var(--surface-bg);
   color: var(--surface-ink);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would turn <body> into its own scroll box and
+     stop the page scrolling as a document on phones */
+  overflow-x: clip;
+}
+
+html {
+  /* no double-tap zoom; taps fire straight away */
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* Prevent duplicate browser-native search clear button */
@@ -480,23 +488,6 @@ html[data-lumio-seen] .lumio-entry-boot {
   margin: 10px 10px 0 0;
 }
 
-/* Coin machine marquee: two copies of the text scroll left in a loop */
-@keyframes rrMarquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-.rr-marquee {
-  animation: rrMarquee 7s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .rr-marquee {
-    animation: none;
-  }
-}
 
 /* City index rows: an ink block wipes in from the left on hover */
 .rr-city-row::before {
@@ -545,4 +536,22 @@ html {
 .lumio-entry[data-wall='on'] .rr-btn:focus-visible {
   background-color: #efefef;
   color: #161616;
+}
+
+/* Poster viewer opening */
+@keyframes rrViewerIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rr-viewer-in {
+  animation: rrViewerIn 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-viewer-in {
+    animation: none;
+  }
 }

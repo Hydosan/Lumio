@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { events } from '@/db/schema';
+import { computeCstDateWindow, type DatePreset, type EventTypeFilter } from './query';
 import type { CityCountItem, EventListItem } from './types';
 
 export function toEventListItem(row: typeof events.$inferSelect): EventListItem {
@@ -45,6 +46,51 @@ export async function listUpcomingShows(options: { cityZh?: string; limit?: numb
     .where(where)
     .orderBy(asc(events.startTime))
     .limit(options.limit ?? 500);
+  return rows.map(toEventListItem);
+}
+
+export const PRICE_FILTERS = ['all', 'free', '100', '200', '300'] as const;
+export type PriceFilter = (typeof PRICE_FILTERS)[number];
+
+export interface ShowFilters {
+  cityZh?: string | null;
+  type?: EventTypeFilter;
+  date?: DatePreset;
+  price?: PriceFilter;
+  q?: string;
+}
+
+/** Upcoming shows narrowed by the /shows page filters, soonest first. */
+export async function listFilteredShows(filters: ShowFilters): Promise<EventListItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  const conditions: SQL[] = [upcoming()!];
+  if (filters.cityZh) conditions.push(eq(events.cityZh, filters.cityZh));
+  if (filters.type && filters.type !== 'all') conditions.push(eq(events.eventType, filters.type));
+  if (filters.date && filters.date !== 'all') {
+    const { from, to } = computeCstDateWindow(filters.date);
+    if (from) conditions.push(gte(events.startTime, from));
+    if (to) conditions.push(lte(events.startTime, to));
+  }
+  const lowest = sql`coalesce(${events.priceMin}, ${events.priceMax})`;
+  if (filters.price === 'free') conditions.push(sql`${lowest} = 0`);
+  else if (filters.price && filters.price !== 'all') conditions.push(sql`${lowest} <= ${Number(filters.price)}`);
+  const q = filters.q?.trim().slice(0, 120);
+  if (q) {
+    const pattern = `%${q}%`;
+    conditions.push(
+      or(
+        sql`${events.title} ILIKE ${pattern}`,
+        sql`${events.venueNameSnapshot} ILIKE ${pattern}`,
+        sql`CAST(${events.artists} AS TEXT) ILIKE ${pattern}`,
+      )!,
+    );
+  }
+  const rows = await getDb()
+    .select()
+    .from(events)
+    .where(and(...conditions))
+    .orderBy(asc(events.startTime))
+    .limit(500);
   return rows.map(toEventListItem);
 }
 
