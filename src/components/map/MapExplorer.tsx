@@ -9,7 +9,7 @@ import {
   type DatePreset,
   type EventTypeFilter,
   type PricePreset,
-} from '@/lib/events/query';
+} from '@/lib/events/filters';
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
@@ -75,9 +75,11 @@ function useEntrySeen(): 'unknown' | 'seen' | 'unseen' {
 interface MapExplorerProps {
   /** Unfiltered shows read on the server, so the first paint has pins and cards. */
   initialData?: EventsApiResponse;
+  /** Whether the request looks like a desktop browser (phones get the bottom sheet). */
+  initialDesktop?: boolean;
 }
 
-export function MapExplorer({ initialData }: MapExplorerProps) {
+export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -463,6 +465,7 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
 
         {/* Show list / show detail, on the page's left edge */}
         <ShowRail
+          initialDesktop={initialDesktop}
           events={events}
           loading={loading}
           dbConfigured={dbConfigured}

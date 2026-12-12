@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { IntentLink as Link } from './IntentLink';
 import { getMessages, type Locale } from '@/lib/i18n';
 import { withLang } from '@/lib/site';
 import { LumioLogo } from '../brand/LumioLogo';

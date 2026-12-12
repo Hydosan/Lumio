@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Search, X } from 'lucide-react';
-import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
+import type { DatePreset, EventTypeFilter } from '@/lib/events/filters';
 import type { PriceFilter } from '@/lib/events/server';
 import type { CityCountItem } from '@/lib/events/types';
 import { getMessages, type Locale } from '@/lib/i18n';

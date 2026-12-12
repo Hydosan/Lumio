@@ -9,7 +9,18 @@ import { TransitionLink } from './TransitionLink';
 const DOT = 'pointer-events-none absolute h-[5px] w-[5px] bg-[#161616]';
 
 /** Poster card that links to the show's own page. */
-export function ShowCard({ show, locale, showCity = true }: { show: EventListItem; locale: Locale; showCity?: boolean }) {
+export function ShowCard({
+  show,
+  locale,
+  showCity = true,
+  priority = false,
+}: {
+  show: EventListItem;
+  locale: Locale;
+  showCity?: boolean;
+  /** Load the poster straight away (cards in the first screenful). */
+  priority?: boolean;
+}) {
   const t = getMessages(locale);
   return (
     <TransitionLink
@@ -21,7 +32,7 @@ export function ShowCard({ show, locale, showCity = true }: { show: EventListIte
         <span aria-hidden="true" className={`${DOT} top-0 right-0`} />
         <span aria-hidden="true" className={`${DOT} bottom-0 left-0`} />
         <span aria-hidden="true" className={`${DOT} right-0 bottom-0`} />
-        <PosterFrame posterUrl={show.posterUrl} title={show.title} imageWidth={360} showSeeMoreHover seeMoreLabel={t.list.seeMore} />
+        <PosterFrame posterUrl={show.posterUrl} title={show.title} imageWidth={360} priority={priority} showSeeMoreHover seeMoreLabel={t.list.seeMore} />
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-[12px] font-medium tabular-nums">
         <span className="shrink-0 text-[#E51919]">{formatEditorialDate(show.startTime, locale)}</span>

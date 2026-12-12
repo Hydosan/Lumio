@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { IntentLink as Link } from '@/components/site/IntentLink';
 import { Suspense } from 'react';
 import { PageFallback } from '@/components/site/PageFallback';
 import { SiteFooter } from '@/components/site/SiteFooter';

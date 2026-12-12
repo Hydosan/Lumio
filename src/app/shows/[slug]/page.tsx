@@ -1,6 +1,6 @@
 import { MapPin, Navigation } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { IntentLink as Link } from '@/components/site/IntentLink';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { ExpandablePoster } from '@/components/site/ExpandablePoster';

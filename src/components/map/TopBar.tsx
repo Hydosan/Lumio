@@ -19,7 +19,7 @@ import {
   type DatePreset,
   type EventTypeFilter,
   type PricePreset,
-} from '@/lib/events/query';
+} from '@/lib/events/filters';
 import type { CityCountItem, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';

@@ -34,6 +34,9 @@ describe('poster proxy allowlist, Xiaohongshu CDN & Qiniu WebP optimization', ()
 
   it('clamps width buckets cleanly', () => {
     expect(normalizePosterWidth('80')).toBe(120);
+    expect(normalizePosterWidth('180')).toBe(180);
+    expect(normalizePosterWidth('240')).toBe(180);
+    expect(normalizePosterWidth('241')).toBe(360);
     expect(normalizePosterWidth('360')).toBe(360);
     expect(normalizePosterWidth('720')).toBe(720);
     expect(normalizePosterWidth('1200')).toBe(1080);

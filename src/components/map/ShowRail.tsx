@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from 'next/link';
 import { citySlug, getCityDisplayName } from '@/lib/cities';
 import { groupShowsByDay, type ShowGroupKey } from '@/lib/events/groups';
-import type { DatePreset, EventTypeFilter, PricePreset } from '@/lib/events/query';
+import type { DatePreset, EventTypeFilter, PricePreset } from '@/lib/events/filters';
 import type { EventType } from '@/db/schema';
 import type { EventDetailResponse, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
@@ -31,6 +31,8 @@ import { haptic } from '@/lib/client/haptics';
 export type RosterTab = 'all' | 'in_view' | 'saved';
 
 interface ShowRailProps {
+  /** Server's guess at the layout, from the request's device hints. */
+  initialDesktop?: boolean;
   events: EventListItem[];
   loading: boolean;
   dbConfigured: boolean;
@@ -81,7 +83,12 @@ const TYPE_PILL: Record<EventType, string> = {
   festival: 'border-[#1d6fa5] text-[#1d6fa5]',
 };
 
-function useIsDesktop(): boolean {
+/**
+ * The server and the hydration render use `serverGuess` (from the request's
+ * device hints), so phones get the bottom sheet in the first paint instead of
+ * the desktop rail snapping into a sheet once scripts run.
+ */
+function useIsDesktop(serverGuess: boolean): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const mq = window.matchMedia('(min-width: 1024px)');
@@ -89,7 +96,7 @@ function useIsDesktop(): boolean {
       return () => mq.removeEventListener('change', onChange);
     },
     () => window.matchMedia('(min-width: 1024px)').matches,
-    () => true,
+    () => serverGuess,
   );
 }
 
@@ -244,6 +251,7 @@ function CompactShowCard({
 }
 
 export function ShowRail({
+  initialDesktop = true,
   events,
   loading,
   dbConfigured,
@@ -275,7 +283,7 @@ export function ShowRail({
   locale,
   t,
 }: ShowRailProps) {
-  const isDesktop = useIsDesktop();
+  const isDesktop = useIsDesktop(initialDesktop);
   const { vh, safeTop } = useViewport();
   const [now] = useState(() => new Date());
   const { saved, isSaved } = useSavedShows();

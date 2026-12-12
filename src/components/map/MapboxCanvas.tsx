@@ -411,9 +411,13 @@ function renderBitmapToPinImageData(bitmap: ImageBitmap, count: number): ImageDa
   return ctx.getImageData(0, 0, w, h);
 }
 
-/** Shares w=360 WebP cache with grid PosterFrame for fast, zero-duplicate transfers. */
+/**
+ * Pins draw the poster into a 156×196 px canvas, so a 180 px wide source is
+ * already sharper than the pin can show; 360 px cost ~3× the bytes for
+ * the 100+ pins loaded on first view.
+ */
 async function fetchPosterBitmap(posterUrl: string | null): Promise<ImageBitmap | null> {
-  const src = getDisplayPosterUrl(posterUrl, 360);
+  const src = getDisplayPosterUrl(posterUrl, 180);
   if (!src) return null;
   try {
     const res = await fetch(src, { signal: AbortSignal.timeout(5_000) });

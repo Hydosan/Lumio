@@ -1,18 +1,18 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ComponentProps } from 'react';
 import { startPosterTransition } from '@/lib/client/view-transition';
+import { IntentLink } from './IntentLink';
 
 /**
  * Link whose poster (the element marked data-vt-poster inside it) grows
- * into the next page's poster.
+ * into the next page's poster. Prefetches on intent, like IntentLink.
  */
-export function TransitionLink({ href, onClick, ...rest }: ComponentProps<typeof Link> & { href: string }) {
+export function TransitionLink({ href, onClick, ...rest }: ComponentProps<typeof IntentLink>) {
   const router = useRouter();
   return (
-    <Link
+    <IntentLink
       href={href}
       {...rest}
       onClick={(e) => {
