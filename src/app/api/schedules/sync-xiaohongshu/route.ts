@@ -1,4 +1,4 @@
-import { handleSchedule } from '@vercel/schedules';
+import { handleSchedule } from '@/lib/schedules/handler';
 import { runXiaohongshuSync } from '@/lib/ingestion/sync-xiaohongshu';
 
 export const POST = handleSchedule(async (metadata) => {

@@ -1,13 +1,10 @@
 import { z } from 'zod';
 import { resolveChinaCity } from '@/lib/cities';
 
-export const EVENT_TYPE_FILTERS = ['all', 'livehouse', 'concert', 'festival'] as const;
-export const DATE_PRESETS = ['all', 'tonight', 'weekend', '30d'] as const;
-export const PRICE_PRESETS = ['all', 'free', '150', '300'] as const;
+import { DATE_PRESETS, EVENT_TYPE_FILTERS, PRICE_PRESETS, type DatePreset } from './filters';
 
-export type EventTypeFilter = (typeof EVENT_TYPE_FILTERS)[number];
-export type DatePreset = (typeof DATE_PRESETS)[number];
-export type PricePreset = (typeof PRICE_PRESETS)[number];
+export { DATE_PRESETS, EVENT_TYPE_FILTERS, PRICE_PRESETS };
+export type { DatePreset, EventTypeFilter, PricePreset } from './filters';
 
 export const eventsQuerySchema = z.object({
   city: z.string().trim().max(40).optional(),

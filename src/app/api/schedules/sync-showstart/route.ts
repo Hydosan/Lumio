@@ -1,4 +1,4 @@
-import { handleSchedule } from '@vercel/schedules';
+import { handleSchedule } from '@/lib/schedules/handler';
 import { runShowstartSync } from '@/lib/ingestion/sync-orchestrator';
 
 export const POST = handleSchedule(async (metadata) => {

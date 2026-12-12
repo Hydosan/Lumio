@@ -2,7 +2,7 @@
 
 :root {
   /* Rebellion Records Raw Paper & Matte Ink Palette */
-  --rr-paper: #e2e2e2;
+  --rr-paper: #e4e4e4;
   --rr-concrete: #c7c7c7;
   --rr-ink: #161616;
   --rr-offwhite: #efefef;
@@ -10,8 +10,8 @@
   --rr-crimson: #e51919;
 
   /* Default Paper Surface Variables */
-  --surface-bg: #e2e2e2;
-  --surface-panel: rgba(226, 226, 226, 0.94);
+  --surface-bg: #e4e4e4;
+  --surface-panel: rgba(228, 228, 228, 0.94);
   --surface-muted-fill: #d2d2d2;
   --surface-ink: #161616;
   --surface-secondary: #4a4a4a;
@@ -23,8 +23,8 @@
 }
 
 [data-surface='paper'] {
-  --surface-bg: #e2e2e2;
-  --surface-panel: rgba(226, 226, 226, 0.94);
+  --surface-bg: #e4e4e4;
+  --surface-panel: rgba(228, 228, 228, 0.94);
   --surface-muted-fill: #d2d2d2;
   --surface-ink: #161616;
   --surface-secondary: #4a4a4a;
@@ -55,16 +55,24 @@
   --color-foreground: var(--surface-ink);
   --font-sans: var(--font-display), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-pixel: var(--font-pixel), var(--font-geist-mono), monospace;
 }
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   background-color: var(--surface-bg);
   color: var(--surface-ink);
   font-family: var(--font-sans);
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would turn <body> into its own scroll box and
+     stop the page scrolling as a document on phones */
+  overflow-x: clip;
+}
+
+html {
+  /* no double-tap zoom; taps fire straight away */
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* Prevent duplicate browser-native search clear button */
@@ -140,131 +148,9 @@ input[type="search"]::-webkit-search-decoration {
   animation: panelEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Rebellion architectural slight tilt reveal on desktop detail modal */
-@keyframes rrDetailEnter {
-  from {
-    opacity: 0;
-    transform: translateY(10px) rotate(0.3deg) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) rotate(-0.35deg) scale(1);
-  }
-}
-
-@media (min-width: 768px) {
-  .rr-detail-tilt {
-    animation: rrDetailEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-}
-
-/* Bottom gradient text fade in dark detail modal */
-.rr-detail-fade {
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent 100%);
-  mask-image: linear-gradient(180deg, #000 calc(100% - 34px), transparent 100%);
-}
-
-/* 3D floating & metallic chrome reflection animations for LUMIO wordmark */
-@keyframes lumioFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotateX(1.5deg) rotateY(-2.5deg) rotateZ(-0.6deg);
-  }
-  50% {
-    transform: translate3d(0, -6px, 10px) rotateX(5.5deg) rotateY(3.5deg) rotateZ(0.8deg);
-  }
-}
-
-@keyframes lumioShadow {
-  0%,
-  100% {
-    transform: scaleX(0.95) scaleY(1);
-    opacity: 0.56;
-  }
-  50% {
-    transform: scaleX(0.75) scaleY(0.84);
-    opacity: 0.28;
-  }
-}
-
-@keyframes lumioShimmer {
-  0%,
-  42% {
-    transform: translateX(-145%) skewX(-24deg);
-    opacity: 0;
-  }
-  52% {
-    opacity: 0.92;
-  }
-  72% {
-    transform: translateX(155%) skewX(-24deg);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(155%) skewX(-24deg);
-    opacity: 0;
-  }
-}
-
-.lumio-float {
-  animation: lumioFloat 4.6s ease-in-out infinite;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.lumio-shadow {
-  animation: lumioShadow 4.6s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.lumio-shimmer {
-  animation: lumioShimmer 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform, opacity;
-}
-
-/* In-place arcade coin-drop animations (coin falls into the on-screen slot) */
-@keyframes rrCoinIdle {
-  0%,
-  100% {
-    transform: translateY(0px) scaleX(1);
-  }
-  50% {
-    transform: translateY(2px) scaleX(0.86);
-  }
-}
-
-@keyframes rrCoinDrop {
-  0% {
-    transform: translateY(0px) scaleX(1);
-    opacity: 1;
-  }
-  35% {
-    transform: translateY(8px) scaleX(0.5);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(40px) scaleX(0.2);
-    opacity: 0;
-  }
-}
-
-.rr-coin-idle {
-  animation: rrCoinIdle 1.8s ease-in-out infinite;
-}
-
-.rr-coin-drop {
-  animation: rrCoinDrop 0.55s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .rr-grain,
-  .panel-enter,
-  .rr-detail-tilt,
-  .rr-coin-idle,
-  .rr-coin-drop,
-  .lumio-float,
-  .lumio-shadow,
-  .lumio-shimmer {
+  .panel-enter {
     animation: none;
   }
   *,
@@ -272,6 +158,272 @@ input[type="search"]::-webkit-search-decoration {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Entry sequence (intro loader + landing hero)                               */
+/* -------------------------------------------------------------------------- */
+
+/* Placeholder shown before the client decides intro vs. map; hidden before
+   first paint for returning visitors by the inline script in layout.tsx. */
+html[data-lumio-seen] .lumio-entry-boot {
+  display: none;
+}
+
+/* Soft studio-paper backdrop: light falloff, faint fibres and dust specks */
+.rr-paper {
+  background-color: #e4e4e4;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0) 16%, rgba(0, 0, 0, 0) 84%, rgba(0, 0, 0, 0.07)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg fill='%23161616'%3E%3Ccircle cx='37' cy='61' r='1.1' opacity='.35'/%3E%3Ccircle cx='211' cy='23' r='.8' opacity='.3'/%3E%3Ccircle cx='388' cy='140' r='1.4' opacity='.28'/%3E%3Ccircle cx='97' cy='301' r='.9' opacity='.4'/%3E%3Ccircle cx='260' cy='212' r='1.8' opacity='.18'/%3E%3Ccircle cx='330' cy='370' r='1' opacity='.33'/%3E%3Ccircle cx='150' cy='170' r='.7' opacity='.35'/%3E%3Ccircle cx='18' cy='398' r='1.2' opacity='.25'/%3E%3Cellipse cx='300' cy='88' rx='2.4' ry='1.2' opacity='.16'/%3E%3Cellipse cx='60' cy='210' rx='1.8' ry='2.6' opacity='.12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: auto, auto, 420px 420px;
+}
+
+.rr-grain-strong {
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+}
+
+.lumio-entry .rr-grain {
+  z-index: 6;
+}
+
+/* Custom pixel cursors (arrow + pointing hand), crimson-outlined */
+.rr-cursor,
+.rr-cursor * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='28' viewBox='0 0 11 14' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='2' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='3' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='9' width='1' height='1' fill='%23e51919'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='12' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='13' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='13' width='1' height='1' fill='%23161616'/%3E%3C/svg%3E") 0 0, default;
+}
+
+.rr-cursor :is(a, button, [role='button'], label),
+.rr-cursor :is(a, button, [role='button'], label) * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26' viewBox='0 0 12 13' shape-rendering='crispEdges'%3E%3Crect x='4' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='0' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='1' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='1' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='2' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='2' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='3' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='3' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='4' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='5' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='5' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='6' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='6' width='1' height='1' fill='%23161616'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='7' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='7' width='1' height='1' fill='%23161616'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='8' width='1' height='1' fill='%23efefef'/%3E%3Crect x='11' y='8' width='1' height='1' fill='%23161616'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='9' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='5' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='6' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='7' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='8' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='9' y='10' width='1' height='1' fill='%23efefef'/%3E%3Crect x='10' y='10' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='5' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='6' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='7' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='8' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='9' y='11' width='1' height='1' fill='%23e51919'/%3E%3Crect x='10' y='11' width='1' height='1' fill='%23161616'/%3E%3Crect x='3' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='4' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='5' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='6' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='7' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='8' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='9' y='12' width='1' height='1' fill='%23161616'/%3E%3Crect x='10' y='12' width='1' height='1' fill='%23161616'/%3E%3C/svg%3E") 9 0, pointer;
+}
+
+.rr-cursor :is(input, textarea) {
+  cursor: text;
+}
+
+/* Hover roll: label slides up, its twin rolls in from below */
+.rr-roll-a,
+.rr-roll-b {
+  transition: transform 420ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.group:hover .rr-roll-a,
+.group:focus-visible .rr-roll-a {
+  transform: translateY(-100%);
+}
+
+.group:hover .rr-roll-b,
+.group:focus-visible .rr-roll-b {
+  transform: translateY(-100%);
+}
+
+/* Outlined button that floods with ink on hover */
+.rr-btn {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+.rr-btn:hover,
+.rr-btn:focus-visible {
+  background-color: #161616;
+  color: #efefef;
+}
+
+.rr-btn-light:hover,
+.rr-btn-light:focus-visible {
+  background-color: #efefef;
+  color: #161616;
+}
+
+/* Menu word: an ink block wipes in behind it and the label flips to paper */
+.rr-nav-item {
+  transition: color 0ms linear 120ms;
+}
+
+.rr-nav-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #161616;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 380ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.rr-nav-item:hover::before,
+.rr-nav-item:focus-visible::before {
+  transform: scaleX(1);
+}
+
+.rr-nav-item:hover,
+.rr-nav-item:focus-visible {
+  color: #efefef;
+}
+
+@media (max-width: 639px) {
+  .rr-nav-item::before {
+    background: #e51919;
+  }
+}
+
+@media (min-width: 640px) {
+  .rr-nav-item {
+    padding-right: clamp(1rem, 9vw, 9rem);
+  }
+}
+
+/* Staggered reveals */
+@keyframes rrRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rrLine {
+  from {
+    transform: translateY(108%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.rr-rise {
+  animation: rrRise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rr-line {
+  animation: rrLine 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Black intro screen wipes upward to reveal the paper landing */
+@keyframes rrWipeUp {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes rrFlash {
+  0% {
+    background-color: #050505;
+  }
+  12% {
+    background-color: #efefef;
+  }
+  100% {
+    background-color: #050505;
+  }
+}
+
+.rr-intro-out {
+  animation:
+    rrFlash 380ms ease-out both,
+    rrWipeUp 900ms cubic-bezier(0.76, 0, 0.24, 1) 120ms both;
+}
+
+/* Whole entry overlay wipes up into the live map */
+.rr-entry-out {
+  animation: rrWipeUp 760ms cubic-bezier(0.76, 0, 0.24, 1) 380ms both;
+}
+
+@keyframes rrBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.rr-blink {
+  animation: rrBlink 900ms steps(1) infinite;
+}
+
+@keyframes rrHint {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-6px);
+  }
+}
+
+.rr-hint {
+  opacity: 0;
+  animation:
+    rrRise 600ms ease 2400ms forwards,
+    rrHint 1.4s ease-in-out 3000ms infinite;
+}
+
+/* Arcade CRT */
+.rr-crt {
+  box-shadow:
+    inset 0 0 18px rgba(255, 30, 30, 0.35),
+    inset 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.rr-crt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.35) 0 1px, transparent 1px 3px);
+  z-index: 2;
+}
+
+.rr-crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 30% 18%, rgba(255, 255, 255, 0.16), transparent 60%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  z-index: 3;
+}
+
+@keyframes rrFlicker {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 0.55;
+  }
+  95% {
+    opacity: 0.9;
+  }
+  96% {
+    opacity: 0.4;
+  }
+}
+
+.rr-crt-flicker {
+  display: inline-block;
+  animation: rrFlicker 4.2s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-blink,
+  .rr-crt-flicker {
+    animation: none;
   }
 }
 
@@ -313,4 +465,191 @@ input[type="search"]::-webkit-search-decoration {
 
 .mapboxgl-ctrl-attrib a {
   color: var(--surface-secondary) !important;
+}
+
+/* Map controls sit inside the framed map window. The Mapbox logo and the
+   attribution share one baseline along the bottom-left edge (both required by
+   Mapbox's terms), and nothing of ours covers that edge. */
+.lumio-map-frame .mapboxgl-ctrl-bottom-left {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.lumio-map-frame .mapboxgl-ctrl-bottom-left .mapboxgl-ctrl {
+  float: none;
+  clear: none;
+  margin: 0 0 8px 8px;
+}
+.lumio-map-frame .mapboxgl-ctrl-bottom-left .mapboxgl-ctrl-attrib {
+  margin-left: 0;
+  border: 1px solid var(--surface-border-subtle);
+}
+.lumio-map-frame .mapboxgl-ctrl-top-right .mapboxgl-ctrl {
+  margin: 10px 10px 0 0;
+}
+
+
+/* City index rows: an ink block wipes in from the left on hover */
+.rr-city-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+  background: #161616;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 380ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+.rr-city-row {
+  transition: color 0ms linear 120ms;
+}
+.rr-city-row:hover::before,
+.rr-city-row:focus-visible::before {
+  transform: scaleX(1);
+}
+.rr-city-row:hover,
+.rr-city-row:focus-visible {
+  color: #efefef;
+}
+
+html {
+  background-color: #e4e4e4;
+}
+
+/* Poster wall showing behind the landing: type flips to paper so it stays readable */
+.lumio-entry .rr-landing-ui {
+  transition:
+    color 280ms ease,
+    text-shadow 280ms ease;
+}
+.lumio-entry[data-wall='on'] .rr-landing-ui,
+.lumio-entry[data-wall='on'] .rr-nav-item {
+  color: #efefef;
+  /* halo keeps light type legible over paper the burn has not reached yet */
+  text-shadow:
+    0 0 14px rgb(0 0 0 / 0.55),
+    0 1px 2px rgb(0 0 0 / 0.6);
+}
+.lumio-entry[data-wall='on'] .rr-nav-item::before {
+  background: #e51919;
+}
+.lumio-entry[data-wall='on'] .rr-btn:hover,
+.lumio-entry[data-wall='on'] .rr-btn:focus-visible {
+  background-color: #efefef;
+  color: #161616;
+}
+
+/* Poster viewer opening */
+@keyframes rrViewerIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.rr-viewer-in {
+  animation: rrViewerIn 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-viewer-in {
+    animation: none;
+  }
+}
+
+/* ── Touch feedback: cards and chips press in under a finger ── */
+.rr-press {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.rr-press:active {
+  transform: scale(0.965);
+}
+
+/* ── Print registration: on page load the headline lands slightly
+      off-register, a crimson plate sliding into place under the ink ── */
+.rr-print {
+  position: relative;
+  animation: rrPrintInk 760ms cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+.rr-print::before {
+  content: attr(data-print);
+  position: absolute;
+  inset: 0;
+  color: #e51919;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  animation: rrPrintPlate 1100ms cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+@keyframes rrPrintInk {
+  0% { transform: translate(5px, -4px); opacity: 0.2; }
+  55% { opacity: 1; }
+  100% { transform: translate(0, 0); }
+}
+@keyframes rrPrintPlate {
+  0% { transform: translate(-9px, 6px); opacity: 0.95; }
+  60% { transform: translate(2px, -1px); opacity: 0.8; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+/* ── Ticket stub: tears off along the perforation when tapped ── */
+.rr-ticket-stub {
+  transform-origin: 0% 100%;
+  transition: transform 160ms ease;
+}
+.rr-ticket[data-torn='true'] .rr-ticket-stub {
+  animation: rrTear 620ms cubic-bezier(0.3, 0.6, 0.3, 1) both;
+}
+@keyframes rrTear {
+  0% { transform: none; opacity: 1; }
+  30% { transform: rotate(9deg) translate(2px, 1px); }
+  100% { transform: rotate(26deg) translate(18px, 34px); opacity: 0; }
+}
+
+/* ── Swiping to the next / previous show ── */
+@keyframes rrSlideFromRight {
+  from { transform: translateX(36px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes rrSlideFromLeft {
+  from { transform: translateX(-36px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.rr-slide-next { animation: rrSlideFromRight 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rr-slide-prev { animation: rrSlideFromLeft 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* ── Bottom sheets ── */
+.rr-sheet {
+  transition: height 340ms cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+.rr-sheet[data-dragging='true'] {
+  transition: none;
+}
+@keyframes rrSheetUp {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.rr-sheet-up { animation: rrSheetUp 320ms cubic-bezier(0.22, 0.9, 0.24, 1) both; }
+
+/* ── Poster grows into the view it opens (View Transitions) ── */
+::view-transition-group(lumio-poster) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+::view-transition-old(lumio-poster),
+::view-transition-new(lumio-poster) {
+  height: 100%;
+  object-fit: contain;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-press:active { transform: none; }
+  .rr-print, .rr-print::before { animation: none; }
+  .rr-print::before { opacity: 0; }
+  .rr-ticket[data-torn='true'] .rr-ticket-stub { animation: none; }
+  .rr-slide-next, .rr-slide-prev, .rr-sheet-up { animation: none; }
+  .rr-sheet { transition: none; }
 }

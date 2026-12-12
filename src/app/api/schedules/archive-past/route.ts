@@ -1,4 +1,4 @@
-import { handleSchedule } from '@vercel/schedules';
+import { handleSchedule } from '@/lib/schedules/handler';
 import { runAutomatedDuplicateCheck } from '@/lib/ingestion/duplicate-check';
 import { archivePastEvents } from '@/lib/ingestion/sync-orchestrator';
 

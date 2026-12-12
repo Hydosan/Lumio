@@ -86,12 +86,14 @@ export async function queryEventsSnapshot(q: EventsQuery): Promise<EventsApiResp
     conditions.push(eq(events.eventType, q.type));
   }
 
+  // Shows listing only a top price are judged by that price
+  const lowestPrice = sql`coalesce(${events.priceMin}, ${events.priceMax})`;
   if (q.price === 'free') {
-    conditions.push(eq(events.priceMin, 0));
+    conditions.push(sql`${lowestPrice} = 0`);
   } else if (q.price === '150') {
-    conditions.push(lte(events.priceMin, 150));
+    conditions.push(sql`${lowestPrice} <= 150`);
   } else if (q.price === '300') {
-    conditions.push(lte(events.priceMin, 300));
+    conditions.push(sql`${lowestPrice} <= 300`);
   }
 
   const hasCustomRange = Boolean(q.from || q.to);
@@ -176,6 +178,26 @@ export async function queryEventsSnapshot(q: EventsQuery): Promise<EventsApiResp
   };
 }
 
+// Shows change only when a sync runs (a few times a day), so identical queries
+// within half a minute are answered from this isolate's memory instead of
+// another round trip to the database. Shared by the API and the home page.
+const CACHE_TTL_MS = 30_000;
+const CACHE_MAX = 64;
+const snapshotCache = new Map<string, { at: number; body: EventsApiResponse }>();
+
+/** `queryEventsSnapshot`, cached for 30 seconds per `cacheKey`. */
+export async function cachedEventsSnapshot(q: EventsQuery, cacheKey: string): Promise<EventsApiResponse> {
+  const hit = snapshotCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.body;
+  const body = await queryEventsSnapshot(q);
+  if (snapshotCache.size >= CACHE_MAX) {
+    const oldest = snapshotCache.keys().next().value;
+    if (oldest !== undefined) snapshotCache.delete(oldest);
+  }
+  snapshotCache.set(cacheKey, { at: Date.now(), body });
+  return body;
+}
+
 /**
  * Loads the initial unfiltered catalog on the server so SSR renders real pins and shows
  * without an empty loading flash. Gracefully degrades if the DB is unavailable.
@@ -185,7 +207,7 @@ export async function loadInitialEventsSnapshot(): Promise<EventsApiResponse | u
     return emptyEventsResponse(false, 'DATABASE_NOT_CONFIGURED');
   }
   try {
-    return await queryEventsSnapshot(eventsQuerySchema.parse({}));
+    return await cachedEventsSnapshot(eventsQuerySchema.parse({}), '');
   } catch (error) {
     console.warn('[SSR] Failed to preload events snapshot:', error);
     return undefined;

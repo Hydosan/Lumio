@@ -13,6 +13,22 @@ function getAdminPassword(): string {
   return process.env.ADMIN_PASSWORD?.trim() ?? '';
 }
 
+function getAdminUsername(): string {
+  return process.env.ADMIN_USERNAME?.trim() ?? '';
+}
+
+/** Whether the login form must ask for a username (ADMIN_USERNAME is set). */
+export function isAdminUsernameRequired(): boolean {
+  return getAdminUsername().length > 0;
+}
+
+/** Constant-time string equality that does not leak length via early exit. */
+function safeEqual(candidate: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(candidate).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b) && candidate.length === expected.length;
+}
+
 export function isAdminConfigured(): boolean {
   return getSessionSecret().length >= 16 && getAdminPassword().length > 0;
 }
@@ -20,10 +36,19 @@ export function isAdminConfigured(): boolean {
 export function verifyAdminPassword(candidate: string): boolean {
   const expected = getAdminPassword();
   if (!expected || !candidate) return false;
-  const a = Buffer.from(candidate);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  return safeEqual(candidate, expected);
+}
+
+/**
+ * Checks username + password. When ADMIN_USERNAME is not configured the
+ * username is ignored (password-only, as before). Both comparisons always
+ * run so a wrong username and a wrong password take the same time.
+ */
+export function verifyAdminCredentials(username: string, password: string): boolean {
+  const expectedUser = getAdminUsername();
+  const userOk = expectedUser ? safeEqual(username.trim(), expectedUser) : true;
+  const passOk = verifyAdminPassword(password);
+  return userOk && passOk;
 }
 
 export function createAdminSessionToken(nowMs: number = Date.now()): string {

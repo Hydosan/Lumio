@@ -19,11 +19,12 @@ import {
   type DatePreset,
   type EventTypeFilter,
   type PricePreset,
-} from '@/lib/events/query';
+} from '@/lib/events/filters';
 import type { CityCountItem, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
-import { FloatingLumioLogo } from './FloatingLumioLogo';
+import { LumioLogo } from '../brand/LumioLogo';
+import { RollText } from '../ui/RollText';
 import { formatEditorialDate, formatRelativeSync } from './formatters';
 import type { MapboxStyleKey } from './MapboxCanvas';
 
@@ -56,6 +57,7 @@ interface TopBarProps {
   suggestionEvents: EventListItem[];
   onSelectEvent: (event: EventListItem) => void;
   onOpenSubmit: () => void;
+  onBackHome: () => void;
   openPopover: 'filters' | 'settings' | null;
   onOpenPopoverChange: (next: 'filters' | 'settings' | null) => void;
 }
@@ -94,6 +96,7 @@ export function TopBar({
   suggestionEvents,
   onSelectEvent,
   onOpenSubmit,
+  onBackHome,
   openPopover,
   onOpenPopoverChange,
 }: TopBarProps) {
@@ -108,6 +111,22 @@ export function TopBar({
     () => new Map(cityCounts.map((c) => [c.cityZh, c.count])),
     [cityCounts],
   );
+
+  // Cities that actually have shows, busiest first, then featured cities with
+  // none yet — so the filter always leads with where the shows are.
+  const filterCities = useMemo(() => {
+    const byZh = new Map(CHINA_CITIES.map((c) => [c.cityZh, c]));
+    const withShows = [...cityCounts]
+      .filter((c) => c.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .map((c) => ({ cityZh: c.cityZh, cityEn: byZh.get(c.cityZh)?.cityEn ?? c.cityEn }));
+    const seen = new Set(withShows.map((c) => c.cityZh));
+    const featuredRest = FEATURED_CITIES.filter((c) => !seen.has(c.cityZh)).map((c) => ({
+      cityZh: c.cityZh,
+      cityEn: c.cityEn,
+    }));
+    return [...withShows, ...featuredRest];
+  }, [cityCounts]);
   const relativeSync = formatRelativeSync(lastSyncedAt, locale);
 
   const hasDateRange = Boolean(fromDate || toDate);
@@ -156,9 +175,7 @@ export function TopBar({
             c.cityEn.toLowerCase().includes(q) ||
             c.aliases.some((alias) => alias.toLowerCase().includes(q)),
         )
-      : [...FEATURED_CITIES].sort(
-          (a, b) => (countMap.get(b.cityZh) ?? 0) - (countMap.get(a.cityZh) ?? 0),
-        );
+      : filterCities;
 
     const nextCities: Array<Extract<SearchSuggestion, { kind: 'city' }>> = citiesPool
       .slice(0, 4)
@@ -218,7 +235,7 @@ export function TopBar({
       showSuggestions: nextShows,
       flatSuggestions: [...nextCities, ...nextArtists, ...nextShows] as SearchSuggestion[],
     };
-  }, [searchQuery, countMap, locale, suggestionEvents]);
+  }, [searchQuery, countMap, filterCities, locale, suggestionEvents]);
 
   function activateSuggestion(item: SearchSuggestion) {
     setSearchFocused(false);
@@ -267,22 +284,122 @@ export function TopBar({
       ? activeSuggestionIdx
       : -1;
 
+  const langQs = locale === 'en' ? '?lang=en' : '';
+
   return (
     <>
-      <header className="pointer-events-none fixed inset-x-3 top-3 z-30 flex items-center justify-between gap-2 sm:inset-x-5 sm:top-4 sm:gap-3">
-        {/* Left: High-res naked floating 3D Rebellion Chrome LUMIO emblem */}
-        <FloatingLumioLogo onClick={onResetFilters} />
+      <header className="fixed inset-x-0 top-0 z-30 bg-[var(--rr-paper)] pt-[env(safe-area-inset-top)] text-[#161616]">
+        <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-5 lg:h-16">
+          {/* Left: back to the landing page, logo (resets filters), live status */}
+          <div className="flex min-w-0 items-center gap-3 lg:gap-5">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="rr-btn group shrink-0 cursor-pointer border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5"
+            >
+              <RollText>← {t.header.backHome}</RollText>
+            </button>
+            <button
+              type="button"
+              onClick={onResetFilters}
+              aria-label={`LUMIO · ${t.filters.clearAll}`}
+              className="-my-2 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E51919]"
+            >
+<LumioLogo title="" className="h-9 w-auto lg:h-11" />
+            </button>
+            {dbConfigured && (
+              <p className="hidden text-[13px] leading-[1.15] font-medium xl:block">
+                <span className="tabular-nums">{totalEvents}</span> {t.header.liveCountSuffix}
+                {relativeSync && (
+                  <>
+                    <br />
+                    <span className="text-[#161616]/55">{relativeSync}</span>
+                  </>
+                )}
+              </p>
+            )}
+          </div>
 
-        {/* Center: Viewport-centered Search Bar + Live Suggestion List */}
+          {/* Right: language, filters, settings */}
+          <div ref={buttonsRef} className="flex shrink-0 items-center gap-2 sm:gap-4">
+            {/* Shows, cities and submit are their own pages */}
+            <nav aria-label="LUMIO" className="hidden items-center gap-4 text-[14px] font-medium sm:flex lg:hidden xl:flex">
+              {(
+                [
+                  ['/shows', t.pages.navShows],
+                  ['/cities', t.pages.navCities],
+                  ['/submit', t.pages.navSubmit],
+                ] as const
+              ).map(([href, label]) => (
+                <Link key={href} href={`${href}${langQs}`} className="group hover:text-[#E51919]">
+                  <RollText>{label}</RollText>
+                </Link>
+              ))}
+            </nav>
+            <div className="hidden items-center gap-1.5 text-[14px] font-medium sm:flex">
+              {(['zh', 'en'] as const).map((lng, i) => (
+                <span key={lng} className="flex items-center gap-1.5">
+                  {i > 0 && <span className="text-[#161616]/35">/</span>}
+                  <button
+                    type="button"
+                    onClick={() => onSelectLocale(lng)}
+                    aria-pressed={locale === lng}
+                    className={`group cursor-pointer ${locale === lng ? 'text-[#161616]' : 'text-[#161616]/45 hover:text-[#161616]'}`}
+                  >
+                    <RollText>{lng === 'zh' ? '中' : 'EN'}</RollText>
+                  </button>
+                </span>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchFocused(false);
+                onOpenPopoverChange(openPopover === 'filters' ? null : 'filters');
+              }}
+              aria-label={t.header.filtersLabel}
+              aria-expanded={openPopover === 'filters'}
+              className={`rr-btn group inline-flex cursor-pointer items-center gap-1.5 border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5 ${
+                openPopover === 'filters' ? 'bg-[#161616] text-[#efefef]' : ''
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline-flex">
+                <RollText>{t.header.filtersLabel}</RollText>
+              </span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center bg-[#E51919] px-1 text-[10px] font-semibold text-[#efefef] tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchFocused(false);
+                onOpenPopoverChange(openPopover === 'settings' ? null : 'settings');
+              }}
+              aria-label={t.header.settingsLabel}
+              aria-expanded={openPopover === 'settings'}
+              className={`rr-btn group inline-flex cursor-pointer items-center border border-[#161616] px-2 py-1 text-[14px] font-medium sm:px-2.5 ${
+                openPopover === 'settings' ? 'bg-[#161616] text-[#efefef]' : ''
+              }`}
+            >
+              <Settings2 className="h-3.5 w-3.5 shrink-0 sm:hidden" aria-hidden="true" />
+              <span className="hidden sm:inline-flex">
+                <RollText>{t.header.settingsLabel}</RollText>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Search: its own row on phones and tablets, centred in the band on desktop */}
         <div
           ref={searchContainerRef}
-          className="pointer-events-auto relative flex min-w-0 flex-1 flex-col md:absolute md:top-1/2 md:left-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 lg:w-[400px]"
+          className="relative mx-3 mb-2 sm:mx-5 lg:absolute lg:top-8 lg:left-1/2 lg:m-0 lg:w-[400px] lg:-translate-x-1/2 lg:-translate-y-1/2"
         >
-          <div className="flex h-10 w-full items-center rounded-none border border-[var(--surface-border-subtle)] border-b-[var(--surface-border)] bg-[var(--surface-panel)] px-3 backdrop-blur-md focus-within:border-[var(--surface-border)]">
-            <Search
-              className="pointer-events-none h-3.5 w-3.5 shrink-0 text-[var(--surface-muted)]"
-              aria-hidden="true"
-            />
+          <div className="flex h-9 w-full items-center border-b border-[#161616] transition-colors focus-within:border-[#E51919]">
+            <Search className="pointer-events-none h-4 w-4 shrink-0 text-[#161616]/60" aria-hidden="true" />
             <input
               type="text"
               role="searchbox"
@@ -302,7 +419,7 @@ export function TopBar({
               onKeyDown={handleSearchKeyDown}
               placeholder={t.header.searchPlaceholder}
               aria-label={t.header.searchPlaceholder}
-              className="h-full min-w-0 flex-1 bg-transparent pr-2 pl-2 font-mono text-[11px] tracking-[0.04em] text-[var(--surface-ink)] placeholder:text-[var(--surface-ink)]/45 focus:outline-none"
+              className="h-full min-w-0 flex-1 bg-transparent px-2 text-[15px] font-medium text-[#161616] placeholder:text-[#161616]/45 focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -312,9 +429,9 @@ export function TopBar({
                   setActiveSuggestionIdx(-1);
                 }}
                 aria-label="Clear search"
-                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-none border border-[var(--surface-border-subtle)] text-[var(--surface-secondary)] hover:border-[var(--surface-border)] hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center text-[#161616]/60 hover:bg-[#161616] hover:text-[#efefef]"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -324,17 +441,17 @@ export function TopBar({
             <div
               role="listbox"
               aria-label="Search suggestions"
-              className="panel-enter fixed top-[60px] right-3 left-3 z-50 max-h-[360px] overflow-x-hidden overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] shadow-2xl backdrop-blur-xl sm:absolute sm:top-full sm:right-0 sm:left-0 sm:mt-1.5"
+              className="panel-enter absolute top-full right-0 left-0 z-50 mt-1.5 max-h-[360px] overflow-x-hidden overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] shadow-[0_18px_40px_rgba(0,0,0,0.18)] backdrop-blur-xl"
             >
               {flatSuggestions.length === 0 ? (
-                <div className="px-3.5 py-4 text-center font-mono text-[11px] text-[var(--surface-muted)] uppercase">
+                <div className="px-3.5 py-4 text-center text-[11px] text-[var(--surface-muted)] uppercase">
                   {t.header.searchSuggestions.empty}
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--surface-border-subtle)]">
                   {citySuggestions.length > 0 && (
                     <div className="p-2">
-                      <div className="px-2 pb-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+                      <div className="px-2 pb-1 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                         / {t.header.searchSuggestions.cities} /
                       </div>
                       <div className="space-y-0.5">
@@ -348,7 +465,7 @@ export function TopBar({
                               role="option"
                               aria-selected={highlighted}
                               onClick={() => activateSuggestion(item)}
-                              className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-left font-mono text-[11px] uppercase ${
+                              className={`flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-left text-[11px] uppercase ${
                                 highlighted
                                   ? 'bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                                   : 'hover:bg-[var(--surface-muted-fill)]'
@@ -372,7 +489,7 @@ export function TopBar({
 
                   {artistSuggestions.length > 0 && (
                     <div className="p-2">
-                      <div className="px-2 pb-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+                      <div className="px-2 pb-1 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                         / {t.header.searchSuggestions.artists} /
                       </div>
                       <div className="space-y-0.5">
@@ -386,7 +503,7 @@ export function TopBar({
                               role="option"
                               aria-selected={highlighted}
                               onClick={() => activateSuggestion(item)}
-                              className={`flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left font-mono text-[11px] uppercase ${
+                              className={`flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 text-left text-[11px] uppercase ${
                                 highlighted
                                   ? 'bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                                   : 'hover:bg-[var(--surface-muted-fill)]'
@@ -403,7 +520,7 @@ export function TopBar({
 
                   {showSuggestions.length > 0 && (
                     <div className="p-2">
-                      <div className="px-2 pb-1 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+                      <div className="px-2 pb-1 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                         / {t.header.searchSuggestions.shows} /
                       </div>
                       <div className="space-y-0.5">
@@ -418,7 +535,7 @@ export function TopBar({
                               role="option"
                               aria-selected={highlighted}
                               onClick={() => activateSuggestion(item)}
-                              className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-left font-mono text-[11px] uppercase ${
+                              className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-left text-[11px] uppercase ${
                                 highlighted
                                   ? 'bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                                   : 'hover:bg-[var(--surface-muted-fill)]'
@@ -446,58 +563,7 @@ export function TopBar({
           )}
         </div>
 
-        {/* Right: Razor-sharp outlined Filters & Settings Buttons (+ spaced Arcade Coin-Slot directly below) */}
-        <div
-          ref={buttonsRef}
-          className="pointer-events-auto relative flex shrink-0 items-center gap-1.5"
-        >
-          {dbConfigured && (
-            <span className="hidden h-10 items-center rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] text-[var(--surface-secondary)] uppercase backdrop-blur-md tabular-nums lg:inline-flex">
-              / {totalEvents} {t.header.liveCountSuffix} /
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearchFocused(false);
-              onOpenPopoverChange(openPopover === 'filters' ? null : 'filters');
-            }}
-            aria-label={t.header.filtersLabel}
-            aria-expanded={openPopover === 'filters'}
-            className={`relative inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-none border px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-[#E51919] sm:px-3 ${
-              openPopover === 'filters'
-                ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
-                : 'border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-md hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]'
-            }`}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">{t.header.filtersLabel}</span>
-            {activeFilterCount > 0 && (
-              <span className="inline-flex h-4 min-w-4 items-center justify-center bg-[#E51919] px-1 font-mono text-[10px] font-bold text-[#EFEFEF] tabular-nums">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearchFocused(false);
-              onOpenPopoverChange(openPopover === 'settings' ? null : 'settings');
-            }}
-            aria-label={t.header.settingsLabel}
-            aria-expanded={openPopover === 'settings'}
-            className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-none border px-2.5 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase focus-visible:outline-2 focus-visible:outline-[#E51919] sm:px-3 ${
-              openPopover === 'settings'
-                ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
-                : 'border-[var(--surface-border)] bg-[var(--surface-panel)] text-[var(--surface-ink)] backdrop-blur-md hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]'
-            }`}
-          >
-            <Settings2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">{t.header.settingsLabel}</span>
-          </button>
-        </div>
+        <div className="mx-5 hidden h-px bg-[#161616] lg:block" aria-hidden="true" />
       </header>
 
       <div ref={popoversRef}>
@@ -505,7 +571,7 @@ export function TopBar({
         {openPopover === 'filters' && (
           <section
             aria-label={t.header.filtersLabel}
-            className="panel-enter fixed top-[64px] right-3 left-3 z-40 max-h-[calc(100dvh-80px)] space-y-4 overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[400px]"
+            className="panel-enter fixed top-[100px] right-3 left-3 z-40 lg:top-[72px] max-h-[calc(100dvh-112px)] space-y-4 overflow-y-auto rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[400px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--surface-border-subtle)] pb-2.5">
               <span className="text-sm font-semibold tracking-tight">
@@ -515,7 +581,7 @@ export function TopBar({
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="cursor-pointer rounded-none border border-[#E51919] px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.08em] text-[#E51919] uppercase hover:bg-[#E51919] hover:text-[#EFEFEF]"
+                  className="cursor-pointer rounded-none border border-[#E51919] px-2 py-0.5 text-[10px] font-semibold text-[#E51919] uppercase hover:bg-[#E51919] hover:text-[#EFEFEF]"
                 >
                   {t.filters.clearAll}
                 </button>
@@ -524,7 +590,7 @@ export function TopBar({
 
             {/* Date Presets */}
             <div>
-              <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                 / {t.filters.dateLabel} /
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -542,7 +608,7 @@ export function TopBar({
                       key={val}
                       type="button"
                       onClick={() => onSelectDate(val)}
-                      className={`h-8 cursor-pointer rounded-none border font-mono text-[11px] font-semibold uppercase ${
+                      className={`h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -558,14 +624,14 @@ export function TopBar({
             {/* Custom Date Range Filter */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+                <span className="text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                   / {t.filters.dateRangeLabel} /
                 </span>
                 {hasDateRange && (
                   <button
                     type="button"
                     onClick={() => onDateRangeChange('', '')}
-                    className="cursor-pointer font-mono text-[10px] font-semibold text-[#E51919] uppercase hover:underline"
+                    className="cursor-pointer text-[10px] font-semibold text-[#E51919] uppercase hover:underline"
                   >
                     {t.filters.clearRange}
                   </button>
@@ -573,7 +639,7 @@ export function TopBar({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <span className="font-mono text-[10px] text-[var(--surface-muted)] uppercase">
+                  <span className="text-[10px] text-[var(--surface-muted)] uppercase">
                     {t.filters.fromLabel}
                   </span>
                   <CalendarPicker
@@ -589,7 +655,7 @@ export function TopBar({
                   />
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
-                  <span className="font-mono text-[10px] text-[var(--surface-muted)] uppercase">
+                  <span className="text-[10px] text-[var(--surface-muted)] uppercase">
                     {t.filters.toLabel}
                   </span>
                   <CalendarPicker
@@ -609,7 +675,7 @@ export function TopBar({
 
             {/* Event Type Tabs */}
             <div>
-              <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                 / {t.filters.typeLabel} /
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -627,7 +693,7 @@ export function TopBar({
                       key={val}
                       type="button"
                       onClick={() => onSelectType(val)}
-                      className={`h-8 cursor-pointer rounded-none border font-mono text-[11px] font-semibold uppercase ${
+                      className={`h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -642,7 +708,7 @@ export function TopBar({
 
             {/* Price Filter Tabs */}
             <div>
-              <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                 / {t.filters.priceLabel} /
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -661,7 +727,7 @@ export function TopBar({
                       key={val}
                       type="button"
                       onClick={() => onSelectPrice(val)}
-                      className={`h-8 cursor-pointer rounded-none border font-mono text-[11px] font-semibold uppercase tabular-nums ${
+                      className={`rr-press h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase tabular-nums ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -676,14 +742,14 @@ export function TopBar({
 
             {/* City Selection Grid */}
             <div>
-              <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                 / {t.filters.cityLabel} /
               </div>
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   onClick={() => onSelectCity('all')}
-                  className={`h-7 cursor-pointer rounded-none border px-2.5 font-mono text-[11px] font-semibold uppercase ${
+                  className={`h-7 cursor-pointer rounded-none border px-2.5 text-[11px] font-semibold uppercase ${
                     selectedCity === 'all'
                       ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                       : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -691,7 +757,7 @@ export function TopBar({
                 >
                   {t.header.allChina}
                 </button>
-                {FEATURED_CITIES.map((city) => {
+                {filterCities.map((city) => {
                   const count = countMap.get(city.cityZh) ?? 0;
                   const active = selectedCity === city.cityZh;
                   return (
@@ -699,7 +765,7 @@ export function TopBar({
                       key={city.cityZh}
                       type="button"
                       onClick={() => onSelectCity(active ? 'all' : city.cityZh)}
-                      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-none border px-2.5 font-mono text-[11px] font-semibold uppercase ${
+                      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-none border px-2.5 text-[11px] font-semibold uppercase ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -727,16 +793,16 @@ export function TopBar({
         {openPopover === 'settings' && (
           <section
             aria-label={t.header.settingsLabel}
-            className="panel-enter fixed top-[64px] right-3 left-3 z-40 space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
+            className="panel-enter fixed top-[calc(100px+env(safe-area-inset-top))] right-3 left-3 z-40 lg:top-[72px] max-h-[calc(100dvh-112px)] overflow-y-auto space-y-4 rounded-none border border-[var(--surface-border)] bg-[var(--surface-panel)] p-4 text-[var(--surface-ink)] backdrop-blur-xl sm:right-5 sm:left-auto sm:w-[356px]"
           >
             <div className="flex items-center justify-between border-b border-[var(--surface-border-subtle)] pb-2.5">
               <span className="text-sm font-semibold tracking-tight">
                 ③ {t.header.settingsLabel}
               </span>
-              <span className="border border-[var(--surface-border-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--surface-secondary)] uppercase tabular-nums">
+              <span className="border border-[var(--surface-border-subtle)] px-2 py-0.5 text-[10px] text-[var(--surface-secondary)] uppercase tabular-nums">
                 {dbConfigured ? (
                   <>
-                    <span className="font-bold text-[#E51919]">{totalEvents}</span>{' '}
+                    <span className="font-semibold text-[#E51919]">{totalEvents}</span>{' '}
                     {t.header.liveCountSuffix}
                     {relativeSync ? ` · ${relativeSync}` : ''}
                   </>
@@ -748,7 +814,7 @@ export function TopBar({
 
             {/* Language Switcher */}
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] text-[var(--surface-secondary)] uppercase">
+              <span className="text-[11px] text-[var(--surface-secondary)] uppercase">
                 {t.header.languageLabel}
               </span>
               <div className="inline-flex border border-[var(--surface-border)]">
@@ -759,7 +825,7 @@ export function TopBar({
                       key={langOption}
                       type="button"
                       onClick={() => onSelectLocale(langOption)}
-                      className={`h-7 cursor-pointer px-3 font-mono text-[11px] font-bold uppercase ${
+                      className={`h-7 cursor-pointer px-3 text-[11px] font-semibold uppercase ${
                         active
                           ? 'bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'bg-transparent text-[var(--surface-ink)] hover:bg-[var(--surface-muted-fill)]'
@@ -774,7 +840,7 @@ export function TopBar({
 
             {/* Mapbox Surface Switcher */}
             <div>
-              <div className="mb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] text-[var(--surface-muted)] uppercase">
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
                 / {t.header.mapStyleLabel} /
               </div>
               <div className="grid grid-cols-4 gap-1.5">
@@ -785,7 +851,7 @@ export function TopBar({
                       key={styleKey}
                       type="button"
                       onClick={() => onSelectMapStyle(styleKey)}
-                      className={`h-8 cursor-pointer rounded-none border font-mono text-[11px] font-semibold uppercase ${
+                      className={`h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
@@ -798,15 +864,34 @@ export function TopBar({
               </div>
             </div>
 
-            {/* Submit & Admin Links */}
+            {/* The site's other pages */}
             <div className="grid grid-cols-2 gap-2 border-t border-[var(--surface-border-subtle)] pt-3">
+              {(
+                [
+                  ['/shows', t.pages.navShows],
+                  ['/cities', t.pages.navCities],
+                ] as const
+              ).map(([href, label]) => (
+                <Link
+                  key={href}
+                  href={`${href}${langQs}`}
+                  onClick={() => onOpenPopoverChange(null)}
+                  className="rr-btn group inline-flex h-10 items-center justify-center border border-[#161616] text-[14px] font-medium"
+                >
+                  <RollText>{label}</RollText>
+                </Link>
+              ))}
+            </div>
+
+            {/* Submit & Admin Links */}
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   onOpenPopoverChange(null);
                   onOpenSubmit();
                 }}
-                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] font-mono text-[11px] font-bold tracking-[0.06em] text-[var(--surface-invert-ink)] uppercase transition-opacity hover:opacity-85"
+                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[11px] font-semibold text-[var(--surface-invert-ink)] uppercase transition-opacity hover:opacity-85"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.header.submitShow}</span>
@@ -814,7 +899,7 @@ export function TopBar({
               <Link
                 href="/admin"
                 onClick={() => onOpenPopoverChange(null)}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none border border-[var(--surface-border)] bg-transparent font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--surface-ink)] uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-none border border-[var(--surface-border)] bg-transparent text-[11px] font-semibold text-[var(--surface-ink)] uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.header.admin}</span>

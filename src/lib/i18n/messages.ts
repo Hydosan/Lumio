@@ -6,6 +6,7 @@ export interface Messages {
     short: string;
   };
   header: {
+    backHome: string;
     searchPlaceholder: string;
     submitShow: string;
     admin: string;
@@ -61,6 +62,10 @@ export interface Messages {
   list: {
     kicker: string;
     allShowsBack: string;
+    groupToday: string;
+    groupTomorrow: string;
+    groupThisWeek: string;
+    groupLater: string;
     entryPass: string;
     seeMore: string;
     viewPost: string;
@@ -129,15 +134,81 @@ export interface Messages {
     successTitle: string;
     successBody: string;
     submitAnother: string;
-    insertCoinTitle: string;
-    insertCoinSub: string;
-    coinModalKicker: string;
-    coinModalTitle: string;
-    coinReady: string;
-    coinAccepted: string;
-    putCoinBtn: string;
     skipToForm: string;
     platforms: Record<'damai' | 'maoyan' | 'showstart' | 'xiaohongshu' | 'wechat' | 'other', string>;
+  };
+  landing: {
+    loading: string;
+    skip: string;
+    taglineTop: string;
+    taglineBottom: string;
+    regionTop: string;
+    regionBottom: string;
+    headlineTop: string;
+    headlineBottom: string;
+    enterMap: string;
+    navMap: string;
+    navShows: string;
+    navCities: string;
+    navSubmit: string;
+    micHint: string;
+  };
+  pages: {
+    navMap: string;
+    navShows: string;
+    navCities: string;
+    showsTitle: string;
+    citiesTitle: string;
+    citiesLede: string;
+    showsLede: string;
+    viewOnMap: string;
+    showsCount: string;
+    venuesCount: string;
+    venues: string;
+    moreAtVenue: string;
+    moreInCity: string;
+    noShows: string;
+    noShowsHint: string;
+    showNotFound: string;
+    showNotFoundBody: string;
+    cityNotFound: string;
+    fullPage: string;
+    allShows: string;
+    noShowsYet: string;
+    navSubmit: string;
+    submitTitle: string;
+    submitLede: string;
+    filterCity: string;
+    filterDate: string;
+    filterType: string;
+    filterPrice: string;
+    allCities: string;
+    anyTime: string;
+    anyType: string;
+    anyPrice: string;
+    priceFree: string;
+    priceUnder: string;
+    searchPlaceholder: string;
+    searchBtn: string;
+    clearFilters: string;
+    matchingShows: string;
+    noMatches: string;
+    noMatchesHint: string;
+    expandPoster: string;
+    closePoster: string;
+    zoomPoster: string;
+    filtersBtn: string;
+    showResults: string;
+    share: string;
+    linkCopied: string;
+    save: string;
+    saved: string;
+    savedShows: string;
+    addToCalendar: string;
+    dragHandle: string;
+    nextShow: string;
+    prevShow: string;
+    upNext: string;
   };
 }
 
@@ -148,6 +219,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       short: 'LUMIO',
     },
     header: {
+      backHome: '首页',
       searchPlaceholder: '搜索歌手、巡演、LIVEHOUSE 或城市...',
       submitShow: '提交演出',
       admin: '管理后台',
@@ -206,8 +278,12 @@ export const MESSAGES: Record<Locale, Messages> = {
       coordCity: '城市中心',
     },
     list: {
-      kicker: '附近演出',
+      kicker: '近期演出',
       allShowsBack: '全部演出',
+      groupToday: '今天',
+      groupTomorrow: '明天',
+      groupThisWeek: '本周',
+      groupLater: '之后',
       entryPass: '/ LUMIO -CHINA /',
       seeMore: '查看详情',
       viewPost: '小红书原帖',
@@ -215,13 +291,13 @@ export const MESSAGES: Record<Locale, Messages> = {
       expand: '展开卡片',
       tabAll: '全部',
       tabInView: '视野内',
-      tabSaved: '★ 收藏',
+      tabSaved: '想去',
       locateMe: '附近',
       tonightBadge: '今晚',
       emptyTitle: '暂无符合条件的演出',
       emptyBody: '试试调整日期或城市筛选，或在设置中提交大麦/小红书/地下演出。',
-      emptySavedTitle: '暂无收藏演出',
-      emptySavedBody: '点击任意演出详情中的 ★ 即可收藏到此处。',
+      emptySavedTitle: '还没有想去的演出',
+      emptySavedBody: '在演出详情里点「想去」，它就会出现在这里。',
       emptyInViewBody: '当前地图视野内暂无演出，缩放或拖动地图查看更多。',
       emptyDbTitle: '等待数据库连接',
       emptyDbBody: '请先配置 DATABASE_URL 并运行同步任务以拉取真实演出。',
@@ -247,7 +323,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       saveShow: '收藏',
       savedShow: '已收藏',
       venueLineup: '同场馆场次',
-      tourRouteActive: '巡演路线已连线',
+      tourRouteActive: '巡演路线：按日期连线',
     },
     submit: {
       title: '提交说唱演出',
@@ -276,13 +352,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       successTitle: '提交成功',
       successBody: '已进入审核队列，通过后将自动查重并上架地图。',
       submitAnother: '继续提交',
-      insertCoinTitle: '投币 / 提交演出',
-      insertCoinSub: 'INSERT COIN · SUBMIT',
-      coinModalKicker: '/ LUMIO 街机投币口 /',
-      coinModalTitle: '投入硬币解锁演出提交',
-      coinReady: 'CREDIT 00 · 等待投币',
-      coinAccepted: 'CREDIT 01 · 已解锁！',
-      putCoinBtn: '投入硬币',
       skipToForm: '直接填写表单',
       platforms: {
         damai: '大麦 DAMAI',
@@ -293,6 +362,79 @@ export const MESSAGES: Record<Locale, Messages> = {
         other: '其他 / 地下海报',
       },
     },
+    pages: {
+      navMap: '地图',
+      navShows: '演出',
+      navCities: '城市',
+      showsTitle: '近期演出',
+      citiesTitle: '城市',
+      citiesLede: '每座城市接下来的说唱现场。',
+      showsLede: '全国接下来的说唱现场，按日期排好。',
+      viewOnMap: '在地图上查看',
+      showsCount: '场演出',
+      venuesCount: '个场馆',
+      venues: '场馆',
+      moreAtVenue: '同场地',
+      moreInCity: '同城演出',
+      noShows: '这里暂时还没有演出。',
+      noShowsHint: '过几天再来看看，或者投稿一场。',
+      showNotFound: '找不到这场演出',
+      showNotFoundBody: '它可能已经结束下线，或者链接有误。',
+      cityNotFound: '找不到这座城市',
+      fullPage: '演出页面',
+      allShows: '全部演出',
+      noShowsYet: '暂无演出',
+      navSubmit: '投稿',
+      submitTitle: '投稿一场演出',
+      submitLede: '知道一场还没上 LUMIO 的说唱现场？填好下面的信息，审核通过后就会出现在地图上。',
+      filterCity: '城市',
+      filterDate: '时间',
+      filterType: '类型',
+      filterPrice: '票价',
+      allCities: '全部城市',
+      anyTime: '全部时间',
+      anyType: '全部类型',
+      anyPrice: '不限',
+      priceFree: '免费',
+      priceUnder: '{n} 元以下',
+      searchPlaceholder: '搜索歌手、巡演或场馆…',
+      searchBtn: '搜索',
+      clearFilters: '清除筛选',
+      matchingShows: '场符合',
+      noMatches: '没有符合条件的演出。',
+      noMatchesHint: '换个城市或时间试试，或者清除筛选。',
+      expandPoster: '放大海报',
+      closePoster: '关闭',
+      zoomPoster: '点按放大',
+      filtersBtn: '筛选',
+      showResults: '查看 {n} 场演出',
+      share: '分享',
+      linkCopied: '链接已复制',
+      save: '想去',
+      saved: '已想去',
+      savedShows: '想去',
+      addToCalendar: '加入日历',
+      dragHandle: '拖动展开或收起',
+      nextShow: '下一场',
+      prevShow: '上一场',
+      upNext: '最近的演出',
+    },
+    landing: {
+      loading: 'LOADING...',
+      skip: '跳过...',
+      taglineTop: '今晚，',
+      taglineBottom: '说唱就在现场。',
+      regionTop: '/ 来自地下，',
+      regionBottom: '遍布全国。/',
+      headlineTop: '找到你的',
+      headlineBottom: '下一场现场',
+      enterMap: '进入地图',
+      navMap: '演出地图',
+      navShows: '近期演出',
+      navCities: '城市',
+      navSubmit: '投稿',
+      micHint: '点一下麦克风',
+    },
   },
   en: {
     brand: {
@@ -300,7 +442,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       short: 'LUMIO',
     },
     header: {
-      searchPlaceholder: 'SEARCH ARTIST, TOUR, VENUE, CITY...',
+      backHome: 'Home',
+      searchPlaceholder: 'Search artist, tour, venue or city',
       submitShow: 'SUBMIT SHOW',
       admin: 'ADMIN',
       allChina: 'ALL CHINA',
@@ -338,9 +481,9 @@ export const MESSAGES: Record<Locale, Messages> = {
       livehouse: 'LIVEHOUSE',
       concert: 'CONCERT',
       festival: 'FESTIVAL',
-      priceLabel: 'PRICE',
-      allPrices: 'ALL',
-      freePrice: 'FREE',
+      priceLabel: 'Price',
+      allPrices: 'Any',
+      freePrice: 'Free',
       under150: '≤¥150',
       under300: '≤¥300',
       clearAll: 'RESET ALL',
@@ -359,21 +502,25 @@ export const MESSAGES: Record<Locale, Messages> = {
     },
     list: {
       kicker: 'LIVE SHOWS',
-      allShowsBack: 'ALL SHOWS',
+      allShowsBack: 'All shows',
+      groupToday: 'Today',
+      groupTomorrow: 'Tomorrow',
+      groupThisWeek: 'This week',
+      groupLater: 'Later',
       entryPass: '/ LUMIO -CHINA /',
       seeMore: 'SEE MORE',
       viewPost: 'VIEW POST',
       collapse: 'COLLAPSE',
       expand: 'EXPAND',
-      tabAll: 'ALL',
-      tabInView: 'IN VIEW',
-      tabSaved: '★ SAVED',
-      locateMe: 'LOCATE ME',
+      tabAll: 'All',
+      tabInView: 'In view',
+      tabSaved: 'Saved',
+      locateMe: 'Near me',
       tonightBadge: 'TONIGHT',
       emptyTitle: 'NO MATCHING SHOWS',
       emptyBody: 'Adjust filters or submit a Damai / Xiaohongshu / underground flyer from Settings.',
-      emptySavedTitle: 'NO SAVED SHOWS',
-      emptySavedBody: 'Tap ★ in any show detail card to bookmark it here.',
+      emptySavedTitle: 'No saved shows yet',
+      emptySavedBody: 'Tap “Want to go” on any show and it will appear here.',
       emptyInViewBody: 'Pan or zoom out on the map to bring more live shows into view.',
       emptyDbTitle: 'DATABASE REQUIRED',
       emptyDbBody: 'Configure DATABASE_URL and run the sync pipeline first.',
@@ -399,7 +546,7 @@ export const MESSAGES: Record<Locale, Messages> = {
       saveShow: 'SAVE',
       savedShow: 'SAVED',
       venueLineup: 'VENUE LINEUP',
-      tourRouteActive: 'TOUR ROUTE PLOTTED',
+      tourRouteActive: 'Tour stops joined in date order',
     },
     submit: {
       title: 'SUBMIT A RAP SHOW',
@@ -428,13 +575,6 @@ export const MESSAGES: Record<Locale, Messages> = {
       successTitle: 'SUBMITTED',
       successBody: 'Your show is in the moderation queue.',
       submitAnother: 'SUBMIT ANOTHER',
-      insertCoinTitle: 'INSERT COIN',
-      insertCoinSub: 'SUBMIT A SHOW',
-      coinModalKicker: '/ LUMIO ARCADE SLOT /',
-      coinModalTitle: 'DROP A COIN TO SUBMIT A SHOW',
-      coinReady: 'CREDIT 00 · READY',
-      coinAccepted: 'CREDIT 01 · UNLOCKED',
-      putCoinBtn: 'PUT COIN IN',
       skipToForm: 'SKIP TO FORM',
       platforms: {
         damai: 'DAMAI (大麦)',
@@ -444,6 +584,79 @@ export const MESSAGES: Record<Locale, Messages> = {
         wechat: 'WECHAT (公众号)',
         other: 'OTHER / FLYER',
       },
+    },
+    pages: {
+      navMap: 'Map',
+      navShows: 'Shows',
+      navCities: 'Cities',
+      showsTitle: 'Upcoming shows',
+      citiesTitle: 'Cities',
+      citiesLede: 'What’s coming up in each city.',
+      showsLede: 'Every upcoming hip-hop show in China, by date.',
+      viewOnMap: 'View on map',
+      showsCount: 'shows',
+      venuesCount: 'venues',
+      venues: 'Venues',
+      moreAtVenue: 'Same venue',
+      moreInCity: 'More in this city',
+      noShows: 'No shows here yet.',
+      noShowsHint: 'Check back in a few days, or submit one.',
+      showNotFound: 'Show not found',
+      showNotFoundBody: 'It may have ended and been taken down, or the link is wrong.',
+      cityNotFound: 'City not found',
+      fullPage: 'Show page',
+      allShows: 'All shows',
+      noShowsYet: 'No shows yet',
+      navSubmit: 'Submit',
+      submitTitle: 'Submit a show',
+      submitLede: 'Know a hip-hop show that isn’t on LUMIO yet? Fill in the details below and it goes on the map once it’s checked.',
+      filterCity: 'City',
+      filterDate: 'When',
+      filterType: 'Type',
+      filterPrice: 'Price',
+      allCities: 'All cities',
+      anyTime: 'Any time',
+      anyType: 'Any type',
+      anyPrice: 'Any',
+      priceFree: 'Free',
+      priceUnder: 'Under ¥{n}',
+      searchPlaceholder: 'Search artists, tours or venues…',
+      searchBtn: 'Search',
+      clearFilters: 'Clear filters',
+      matchingShows: 'matching',
+      noMatches: 'No shows match these filters.',
+      noMatchesHint: 'Try another city or date, or clear the filters.',
+      expandPoster: 'Enlarge poster',
+      closePoster: 'Close',
+      zoomPoster: 'Tap to zoom',
+      filtersBtn: 'Filters',
+      showResults: 'Show {n} shows',
+      share: 'Share',
+      linkCopied: 'Link copied',
+      save: 'Want to go',
+      saved: 'Going',
+      savedShows: 'Saved',
+      addToCalendar: 'Add to calendar',
+      dragHandle: 'Drag to expand or collapse',
+      nextShow: 'Next show',
+      prevShow: 'Previous show',
+      upNext: 'Coming up',
+    },
+    landing: {
+      loading: 'LOADING...',
+      skip: 'Skip...',
+      taglineTop: "It's showtime",
+      taglineBottom: 'across China.',
+      regionTop: '/ From the',
+      regionBottom: 'underground up./',
+      headlineTop: 'Find your',
+      headlineBottom: 'next live show',
+      enterMap: 'ENTER MAP',
+      navMap: 'MAP',
+      navShows: 'SHOWS',
+      navCities: 'CITIES',
+      navSubmit: 'SUBMIT',
+      micHint: 'Tap the mic',
     },
   },
 };

@@ -162,7 +162,7 @@ export function RebellionSelect<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel}
-        className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent text-left font-mono text-xs text-[var(--surface-ink)] hover:border-[var(--surface-border)] focus-visible:outline-2 focus-visible:outline-[#E51919]"
+        className="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent text-left text-[15px] sm:h-9 sm:text-[13px] text-[var(--surface-ink)] hover:border-[var(--surface-border)] focus-visible:outline-2 focus-visible:outline-[#E51919]"
       >
         <span className={`min-w-0 truncate ${selectedOption ? '' : 'opacity-45'}`}>
           {selectedOption?.label ?? placeholder ?? (locale === 'zh' ? '请选择' : 'SELECT')}
@@ -195,7 +195,7 @@ export function RebellionSelect<T extends string = string>({
                     setHighlightIndex(0);
                   }}
                   placeholder={searchPlaceholder ?? (locale === 'zh' ? '搜索...' : 'Filter...')}
-                  className="w-full bg-transparent font-mono text-xs text-[var(--surface-ink)] placeholder:text-[var(--surface-muted)] focus:outline-none"
+                  className="w-full bg-transparent text-xs text-[var(--surface-ink)] placeholder:text-[var(--surface-muted)] focus:outline-none"
                 />
               </div>
             )}
@@ -207,7 +207,7 @@ export function RebellionSelect<T extends string = string>({
               className="overflow-y-auto py-1"
             >
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-2 font-mono text-[11px] text-[var(--surface-muted)]">
+                <div className="px-3 py-2 text-[11px] text-[var(--surface-muted)]">
                   {locale === 'zh' ? '无匹配项' : 'NO MATCHES'}
                 </div>
               ) : (
@@ -222,9 +222,9 @@ export function RebellionSelect<T extends string = string>({
                       aria-selected={selected}
                       onMouseEnter={() => setHighlightIndex(idx)}
                       onClick={() => commitSelection(opt.value)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left font-mono text-xs ${
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-xs ${
                         selected
-                          ? 'bg-[var(--surface-invert-bg)] font-bold text-[var(--surface-invert-ink)]'
+                          ? 'bg-[var(--surface-invert-bg)] font-semibold text-[var(--surface-invert-ink)]'
                           : highlighted
                             ? 'bg-[var(--surface-muted-fill)] text-[var(--surface-ink)]'
                             : 'text-[var(--surface-ink)] hover:bg-[var(--surface-muted-fill)]'

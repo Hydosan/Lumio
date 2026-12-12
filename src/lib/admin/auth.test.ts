@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   createAdminSessionToken,
+  verifyAdminCredentials,
   verifyAdminPassword,
   verifyAdminSessionToken,
 } from './auth';
@@ -8,6 +9,7 @@ import {
 describe('admin auth', () => {
   const origPassword = process.env.ADMIN_PASSWORD;
   const origSecret = process.env.ADMIN_SESSION_SECRET;
+  const origUsername = process.env.ADMIN_USERNAME;
 
   beforeEach(() => {
     process.env.ADMIN_PASSWORD = 'super-secret-password';
@@ -17,6 +19,24 @@ describe('admin auth', () => {
   afterEach(() => {
     process.env.ADMIN_PASSWORD = origPassword;
     process.env.ADMIN_SESSION_SECRET = origSecret;
+    if (origUsername === undefined) delete process.env.ADMIN_USERNAME;
+    else process.env.ADMIN_USERNAME = origUsername;
+  });
+
+  it('requires the configured username alongside the password', () => {
+    process.env.ADMIN_USERNAME = 'boss';
+    expect(verifyAdminCredentials('boss', 'super-secret-password')).toBe(true);
+    expect(verifyAdminCredentials(' boss ', 'super-secret-password')).toBe(true);
+    expect(verifyAdminCredentials('someone', 'super-secret-password')).toBe(false);
+    expect(verifyAdminCredentials('', 'super-secret-password')).toBe(false);
+    expect(verifyAdminCredentials('boss', 'wrong')).toBe(false);
+  });
+
+  it('falls back to password-only when no username is configured', () => {
+    delete process.env.ADMIN_USERNAME;
+    expect(verifyAdminCredentials('', 'super-secret-password')).toBe(true);
+    expect(verifyAdminCredentials('anything', 'super-secret-password')).toBe(true);
+    expect(verifyAdminCredentials('', 'wrong')).toBe(false);
   });
 
   it('verifies passwords with timing-safe comparison', () => {

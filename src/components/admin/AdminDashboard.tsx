@@ -16,11 +16,14 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { EventSubmissionRow, FeedSourceRow, SyncRunRow } from '@/db/schema';
 import { formatCstShortDate } from '../map/formatters';
+import { MapboxUsagePanel } from './MapboxUsagePanel';
 
-type AdminTab = 'submissions' | 'feeds' | 'runs';
+type AdminTab = 'submissions' | 'feeds' | 'runs' | 'mapbox';
 
 export function AdminDashboard() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [username, setUsername] = useState('');
+  const [usernameRequired, setUsernameRequired] = useState(true);
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('submissions');
@@ -63,8 +66,9 @@ export function AdminDashboard() {
   useEffect(() => {
     fetch('/api/admin/login')
       .then((res) => res.json())
-      .then((data: { authenticated: boolean }) => {
+      .then((data: { authenticated: boolean; usernameRequired?: boolean }) => {
         setAuthenticated(data.authenticated);
+        setUsernameRequired(data.usernameRequired !== false);
         if (data.authenticated) {
           void loadAdminData();
         }
@@ -78,11 +82,13 @@ export function AdminDashboard() {
     const res = await fetch('/api/admin/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username, password }),
     });
     if (!res.ok) {
-      const err = (await res.json()) as { error?: string };
-      setAuthError(err.error ?? 'Login failed');
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      setAuthError(
+        err.error === 'INVALID_CREDENTIALS' ? 'Wrong username or password / 用户名或密码错误' : (err.error ?? 'Login failed'),
+      );
       return;
     }
     setPassword('');
@@ -210,12 +216,38 @@ export function AdminDashboard() {
               {authError}
             </div>
           )}
+          {usernameRequired && (
+            <div>
+              <label
+                htmlFor="admin-username"
+                className="mb-1.5 block font-mono text-[10px] font-semibold tracking-[0.12em] text-[#999999] uppercase"
+              >
+                USERNAME / 用户名
+              </label>
+              <input
+                id="admin-username"
+                type="text"
+                required
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="h-10 w-full rounded-none border-b border-[#EFEFEF]/35 bg-transparent font-mono text-sm text-[#EFEFEF] focus:border-[#EFEFEF] focus:outline-none"
+              />
+            </div>
+          )}
           <div>
-            <label className="mb-1.5 block font-mono text-[10px] font-semibold tracking-[0.12em] text-[#999999] uppercase">
+            <label
+              htmlFor="admin-password"
+              className="mb-1.5 block font-mono text-[10px] font-semibold tracking-[0.12em] text-[#999999] uppercase"
+            >
               ADMIN PASSWORD / 管理员密码
             </label>
             <input
+              id="admin-password"
               type="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -351,6 +383,17 @@ export function AdminDashboard() {
             }`}
           >
             ③ SYNC RUNS ({runs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('mapbox')}
+            className={`cursor-pointer rounded-none border px-3.5 py-2 font-mono text-xs font-semibold uppercase ${
+              tab === 'mapbox'
+                ? 'border-[#EFEFEF] bg-[#EFEFEF] text-[#161616]'
+                : 'border-[#EFEFEF]/25 text-[#999999] hover:border-[#EFEFEF] hover:text-[#EFEFEF]'
+            }`}
+          >
+            ④ MAPBOX USAGE
           </button>
         </div>
 
@@ -570,6 +613,8 @@ export function AdminDashboard() {
             </table>
           </div>
         )}
+
+        {tab === 'mapbox' && <MapboxUsagePanel />}
       </main>
     </div>
   );

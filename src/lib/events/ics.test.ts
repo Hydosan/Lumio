@@ -35,7 +35,9 @@ function makeEvent(overrides: Partial<EventListItem> = {}): EventListItem {
 
 describe('buildEventIcsContent', () => {
   it('generates valid RFC 5545 VCALENDAR/VEVENT with escaped text and 2h fallback end', () => {
-    const ics = buildEventIcsContent(makeEvent(), new Date('2026-08-01T00:00:00.000Z'));
+    const folded = buildEventIcsContent(makeEvent(), new Date('2026-08-01T00:00:00.000Z'));
+    // Long lines are folded; calendar apps join them back before reading
+    const ics = folded.replace(/\r\n /g, '');
 
     expect(ics).toContain('BEGIN:VCALENDAR\r\n');
     expect(ics).toContain('VERSION:2.0\r\n');
@@ -57,5 +59,31 @@ describe('buildEventIcsContent', () => {
       new Date('2026-08-01T00:00:00.000Z'),
     );
     expect(ics).toContain('DTEND:20260815T153000Z\r\n');
+  });
+
+  it('folds lines to at most 75 octets', () => {
+    const ics = buildEventIcsContent(makeEvent({ title: '很长的演出名字'.repeat(12) }));
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+    }
+    expect(ics.replace(/\r\n /g, '')).toContain(`SUMMARY:${'很长的演出名字'.repeat(12)}\r\n`);
+  });
+
+  it('links to the show page when one is given, and works from a page-only subset', () => {
+    const ics = buildEventIcsContent(
+      {
+        slug: 's-1',
+        title: 'Show',
+        startTime: '2026-12-20T12:00:00.000Z',
+        endTime: null,
+        cityZh: '上海',
+        venueName: 'MAO',
+        address: null,
+      },
+      { pageUrl: 'https://example.test/shows/s-1', now: new Date('2026-12-01T00:00:00Z') },
+    ).replace(/\r\n /g, '');
+    expect(ics).toContain('URL:https://example.test/shows/s-1\r\n');
+    expect(ics).toContain('DESCRIPTION:LUMIO: https://example.test/shows/s-1\r\n');
+    expect(ics).toContain('DTEND:20261220T140000Z\r\n');
   });
 });

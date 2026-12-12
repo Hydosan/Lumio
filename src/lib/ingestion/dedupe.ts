@@ -2,19 +2,12 @@ import crypto from 'crypto';
 import type { CoordPrecision, EventSource } from '@/db/schema';
 import { normalizeVenueName } from '@/lib/amap/geocode';
 import { extractKnownRapArtists } from './rap-classifier';
+import { formatCstDateKey } from '@/lib/events/date-key';
+import { haversineMeters } from '@/lib/geo/distance';
 
-export function formatCstDateKey(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
-  const year = parts.find((p) => p.type === 'year')?.value ?? '2026';
-  const month = parts.find((p) => p.type === 'month')?.value ?? '01';
-  const day = parts.find((p) => p.type === 'day')?.value ?? '01';
-  return `${year}-${month}-${day}`;
-}
+// Pure helpers live in browser-safe modules; re-exported for the sync code
+export { formatCstDateKey } from '@/lib/events/date-key';
+export { haversineMeters } from '@/lib/geo/distance';
 
 export function buildDedupeKey(input: {
   cityZh: string;
@@ -112,17 +105,6 @@ export function computeBigramsDice(a: string, b: string): number {
   }
 
   return (2 * intersection) / (a.length - 1 + (b.length - 1));
-}
-
-export function haversineMeters(lng1: number, lat1: number, lng2: number, lat2: number): number {
-  const R = 6_371_000;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export interface DuplicateComparableEvent {

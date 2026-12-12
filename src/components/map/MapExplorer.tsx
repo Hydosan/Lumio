@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DATE_PRESETS,
   EVENT_TYPE_FILTERS,
@@ -9,13 +9,15 @@ import {
   type DatePreset,
   type EventTypeFilter,
   type PricePreset,
-} from '@/lib/events/query';
+} from '@/lib/events/filters';
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
-import { formatCstDateKey, haversineMeters } from '@/lib/ingestion/dedupe';
-import { SubmitEventModal } from '../submit/SubmitEventModal';
-import { ArcadeCoinSlot } from './ArcadeCoinSlot';
+import { formatCstDateKey } from '@/lib/events/date-key';
+import { haversineMeters } from '@/lib/geo/distance';
+import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
+import type { EntryAction, EntryShow } from '../landing/EntrySequence';
+import { formatEditorialDate } from './formatters';
 import {
   MapboxCanvas,
   type LocateTarget,
@@ -23,32 +25,7 @@ import {
   type MapViewportBounds,
 } from './MapboxCanvas';
 import { TopBar } from './TopBar';
-import { UnifiedEventCard, type RosterTab } from './UnifiedEventCard';
-
-const SAVED_STORAGE_KEY = 'lumio_saved_shows_v1';
-const SAVED_EVENT_NAME = 'lumio-saved-shows-change';
-const INITIAL_QUERY_KEY = 'all|all|all|all|||';
-
-function subscribeSavedStore(callback: () => void): () => void {
-  window.addEventListener('storage', callback);
-  window.addEventListener(SAVED_EVENT_NAME, callback);
-  return () => {
-    window.removeEventListener('storage', callback);
-    window.removeEventListener(SAVED_EVENT_NAME, callback);
-  };
-}
-
-function getSavedSnapshot(): string {
-  try {
-    return window.localStorage.getItem(SAVED_STORAGE_KEY) ?? '[]';
-  } catch {
-    return '[]';
-  }
-}
-
-function getSavedServerSnapshot(): string {
-  return '[]';
-}
+import { ShowRail, type RosterTab } from './ShowRail';
 
 function parseDatePreset(raw: string | null): DatePreset {
   return DATE_PRESETS.includes(raw as DatePreset) ? (raw as DatePreset) : 'all';
@@ -62,11 +39,47 @@ function parsePriceFilter(raw: string | null): PricePreset {
   return PRICE_PRESETS.includes(raw as PricePreset) ? (raw as PricePreset) : 'all';
 }
 
-interface MapExplorerProps {
-  initialData?: EventsApiResponse;
+/** Query key of the unfiltered catalog, which the server preloads. */
+const INITIAL_QUERY_KEY = 'all|all|all|all|||';
+
+const ENTRY_SEEN_KEY = 'lumio:entry-seen';
+
+// The intro and landing (three.js, WebGL scenes) load only when they will
+// show, so returning visitors who go straight to the map never download them.
+const loadEntrySequence = () => import('../landing/EntrySequence');
+const EntrySequence = lazy(() => loadEntrySequence().then((m) => ({ default: m.EntrySequence })));
+// First visit: start fetching it right away, in parallel with hydration
+if (typeof document !== 'undefined' && !document.documentElement.hasAttribute('data-lumio-seen')) {
+  void loadEntrySequence();
+}
+const DEEP_LINK_PARAMS = ['event', 'q', 'city', 'type', 'price', 'date', 'from', 'to'];
+
+/** Reads the "entry seen" flag without a hydration mismatch (server: unknown). */
+function useEntrySeen(): 'unknown' | 'seen' | 'unseen' {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('storage', onChange);
+      return () => window.removeEventListener('storage', onChange);
+    },
+    () => {
+      try {
+        return localStorage.getItem(ENTRY_SEEN_KEY) ? 'seen' : 'unseen';
+      } catch {
+        return 'seen';
+      }
+    },
+    () => 'unknown',
+  );
 }
 
-export function MapExplorer({ initialData }: MapExplorerProps) {
+interface MapExplorerProps {
+  /** Unfiltered shows read on the server, so the first paint has pins and cards. */
+  initialData?: EventsApiResponse;
+  /** Whether the request looks like a desktop browser (phones get the bottom sheet). */
+  initialDesktop?: boolean;
+}
+
+export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -92,65 +105,41 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
 
   const queryKey = `${selectedCity}|${selectedType}|${selectedPrice}|${selectedDate}|${fromDate}|${toDate}|${urlQuery}`;
   const [events, setEvents] = useState<EventListItem[]>(() => initialData?.events ?? []);
-  const [catalogEvents, setCatalogEvents] = useState<EventListItem[]>(
-    () => initialData?.events ?? [],
-  );
+  const [catalogEvents, setCatalogEvents] = useState<EventListItem[]>(() => initialData?.events ?? []);
   const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(() =>
     initialData ? INITIAL_QUERY_KEY : null,
   );
   const hasHydratedInitialRef = useRef(Boolean(initialData));
   const loading = loadedQueryKey !== queryKey;
   const [dbConfigured, setDbConfigured] = useState(() => initialData?.meta?.dbConfigured ?? true);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(
-    () => initialData?.meta?.lastSyncedAt ?? null,
-  );
-  const [cityCounts, setCityCounts] = useState<CityCountItem[]>(
-    () => initialData?.meta?.cityCounts ?? [],
-  );
-  const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
-  const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
-  const [openPopover, setOpenPopover] = useState<'filters' | 'settings' | null>(null);
-  const [submitOpen, setSubmitOpen] = useState(false);
-
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => initialData?.meta?.lastSyncedAt ?? null);
+  const [cityCounts, setCityCounts] = useState<CityCountItem[]>(() => initialData?.meta?.cityCounts ?? []);
   const [rosterTab, setRosterTab] = useState<RosterTab>('all');
   const [mapBounds, setMapBounds] = useState<MapViewportBounds | null>(null);
   const [locateTarget, setLocateTarget] = useState<LocateTarget | null>(null);
   const [locating, setLocating] = useState(false);
+  const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
+  const [previewEventId, setPreviewEventId] = useState<string | null>(null);
+  const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
+  const [openPopover, setOpenPopover] = useState<'filters' | 'settings' | null>(null);
 
-  const rawSavedJson = useSyncExternalStore(
-    subscribeSavedStore,
-    getSavedSnapshot,
-    getSavedServerSnapshot,
-  );
-  const savedIds = useMemo(() => {
-    try {
-      const parsed = JSON.parse(rawSavedJson);
-      return Array.isArray(parsed)
-        ? new Set<string>(parsed.filter((item): item is string => typeof item === 'string'))
-        : new Set<string>();
-    } catch {
-      return new Set<string>();
-    }
-  }, [rawSavedJson]);
+  const surface = mapStyle === 'paper' ? 'paper' : 'ink';
 
-  const toggleSaveShow = useCallback((eventId: string) => {
-    try {
-      const currentRaw = window.localStorage.getItem(SAVED_STORAGE_KEY) ?? '[]';
-      const parsed = JSON.parse(currentRaw);
-      const list = Array.isArray(parsed)
-        ? parsed.filter((item): item is string => typeof item === 'string')
-        : [];
-      const next = list.includes(eventId)
-        ? list.filter((id) => id !== eventId)
-        : [eventId, ...list];
-      window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next));
-      window.dispatchEvent(new Event(SAVED_EVENT_NAME));
-    } catch {
-      // ignore storage quota or privacy-mode restrictions
-    }
-  }, []);
-
-  const surface: 'paper' | 'ink' = mapStyle === 'paper' ? 'paper' : 'ink';
+  // Entry sequence (intro loader + landing) shows on first visit only, and
+  // never in front of a deep link (shared show, search or filter URL).
+  const entrySeen = useEntrySeen();
+  const [entryOverride, setEntryOverride] = useState<'intro' | 'landing' | 'done' | null>(null);
+  const [entryKey, setEntryKey] = useState(0);
+  const isDeepLink = DEEP_LINK_PARAMS.some((key) => searchParams.has(key));
+  const entryStage: 'pending' | 'intro' | 'landing' | 'done' =
+    entryOverride ??
+    (searchParams.has('home')
+      ? 'landing'
+      : entrySeen === 'unknown'
+        ? 'pending'
+        : entrySeen === 'seen' || isDeepLink
+          ? 'done'
+          : 'intro');
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -163,7 +152,17 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
         }
       }
       const qs = next.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+      const href = qs ? `${pathname}?${qs}` : pathname;
+      if ('lang' in updates) {
+        // The server-rendered shell (html lang, metadata) follows the language
+        router.replace(href, { scroll: false });
+        return;
+      }
+      // Filters, search and the open show live only in the browser: the list
+      // fetches /api/events itself. Writing the URL directly updates
+      // useSearchParams at once, where router.replace re-rendered the whole
+      // page on the server first, so taps felt dead and quick ones were lost.
+      window.history.replaceState(null, '', href);
     },
     [pathname, router, searchParams],
   );
@@ -178,14 +177,14 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     return () => clearTimeout(timer);
   }, [searchInput, urlQuery, updateParams]);
 
-  // Fetch filtered events whenever query params change
+  // Fetch filtered events whenever query params change (the unfiltered
+  // catalog arrives with the page, so the first run skips it)
   useEffect(() => {
     if (hasHydratedInitialRef.current && queryKey === INITIAL_QUERY_KEY) {
       hasHydratedInitialRef.current = false;
       return;
     }
     hasHydratedInitialRef.current = false;
-
     const controller = new AbortController();
 
     const apiParams = new URLSearchParams();
@@ -229,13 +228,11 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     return () => controller.abort();
   }, [queryKey, selectedCity, selectedType, selectedPrice, selectedDate, fromDate, toDate, urlQuery]);
 
-  // Escape key hierarchy: modal -> popovers -> detail view
+  // Escape key hierarchy: popovers -> detail view
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape') return;
-      if (submitOpen) {
-        setSubmitOpen(false);
-      } else if (openPopover) {
+      if (openPopover) {
         setOpenPopover(null);
       } else if (selectedEventSlug) {
         updateParams({ event: null });
@@ -243,7 +240,7 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [submitOpen, openPopover, selectedEventSlug, updateParams]);
+  }, [openPopover, selectedEventSlug, updateParams]);
 
   const selectedEvent = useMemo(
     () =>
@@ -253,16 +250,17 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     [events, catalogEvents, selectedEventSlug],
   );
 
+  // Dots under calendar days that have shows
   const eventCountsByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    const source = catalogEvents.length > 0 ? catalogEvents : events;
-    for (const ev of source) {
+    for (const ev of catalogEvents.length > 0 ? catalogEvents : events) {
       const key = formatCstDateKey(new Date(ev.startTime));
       counts[key] = (counts[key] ?? 0) + 1;
     }
     return counts;
   }, [catalogEvents, events]);
 
+  // "In view": shows inside the map frame, nearest the centre first
   const inViewEvents = useMemo(() => {
     if (!mapBounds) return events;
     const inside: Array<{ item: EventListItem; distanceMeters: number }> = [];
@@ -276,12 +274,7 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
       ) {
         inside.push({
           item: ev,
-          distanceMeters: haversineMeters(
-            wgs.lng,
-            wgs.lat,
-            mapBounds.centerLng,
-            mapBounds.centerLat,
-          ),
+          distanceMeters: haversineMeters(wgs.lng, wgs.lat, mapBounds.centerLng, mapBounds.centerLat),
         });
       }
     }
@@ -289,18 +282,7 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     return inside.map((entry) => entry.item);
   }, [events, mapBounds]);
 
-  const savedEvents = useMemo(() => {
-    const combined = new Map<string, EventListItem>();
-    for (const ev of events) combined.set(ev.id, ev);
-    for (const ev of catalogEvents) {
-      if (!combined.has(ev.id)) combined.set(ev.id, ev);
-    }
-    return Array.from(combined.values()).filter((ev) => savedIds.has(ev.id));
-  }, [events, catalogEvents, savedIds]);
-
-  const rosterEvents =
-    rosterTab === 'in_view' ? inViewEvents : rosterTab === 'saved' ? savedEvents : events;
-
+  // Searching an artist on tour draws their stops in date order
   const tourRouteEvents = useMemo(() => {
     if (urlQuery.trim().length < 2 || events.length < 2 || events.length > 24) return [];
     const distinctCoords = new Set(events.map((e) => `${e.lng.toFixed(4)},${e.lat.toFixed(4)}`));
@@ -313,19 +295,78 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setLocateTarget({
-          lng: pos.coords.longitude,
-          lat: pos.coords.latitude,
-          ts: Date.now(),
-        });
+        setLocateTarget({ lng: pos.coords.longitude, lat: pos.coords.latitude, ts: Date.now() });
         setRosterTab('in_view');
         setLocating(false);
       },
-      () => {
-        setLocating(false);
-      },
+      () => setLocating(false),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
     );
+  }, []);
+
+  const entryPosters = useMemo(() => {
+    const urls = new Set<string>();
+    for (const ev of catalogEvents) {
+      const url = getDisplayPosterUrl(ev.posterUrl, 360);
+      // Same-origin only, so the WebGL poster wall never taints its canvas
+      if (url && url.startsWith('/')) urls.add(url);
+      if (urls.size >= 14) break;
+    }
+    urls.add(DEFAULT_POSTER_URL);
+    return [...urls];
+  }, [catalogEvents]);
+
+  // Phones: the next few shows under the landing's mic
+  const entryUpcoming = useMemo<EntryShow[]>(() => {
+    return catalogEvents
+      .filter((ev) => ev.posterUrl)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .slice(0, 4)
+      .map((ev) => ({
+        slug: ev.slug,
+        title: ev.title,
+        thumbUrl: getDisplayPosterUrl(ev.posterUrl, 120) ?? DEFAULT_POSTER_URL,
+        dateLabel: formatEditorialDate(ev.startTime, locale),
+      }));
+  }, [catalogEvents, locale]);
+
+  const handleEnter = useCallback((action: EntryAction, showSlug?: string) => {
+    try {
+      localStorage.setItem(ENTRY_SEEN_KEY, '1');
+    } catch {
+      // Private mode: the landing simply shows again next visit.
+    }
+    document.documentElement.setAttribute('data-lumio-seen', '');
+    if (action !== 'map') {
+      router.push(`/${action}${locale === 'en' ? '?lang=en' : ''}`);
+      return;
+    }
+    setEntryOverride('done');
+    if (showSlug) updateParams({ home: null, event: showSlug });
+    else if (searchParams.has('home')) updateParams({ home: null });
+  }, [locale, router, searchParams, updateParams]);
+
+  const openSubmitPage = useCallback(() => {
+    router.push(`/submit${locale === 'en' ? '?lang=en' : ''}`);
+  }, [locale, router]);
+
+  // While the landing is up, warm the pages its menu leads to
+  const landingVisible = entryStage === 'intro' || entryStage === 'landing';
+  useEffect(() => {
+    if (!landingVisible) return;
+    for (const path of ['/shows', '/cities', '/submit']) {
+      try {
+        router.prefetch(path);
+      } catch {
+        // Prefetch is only a speed-up
+      }
+    }
+  }, [landingVisible, router]);
+
+  const backToHome = useCallback(() => {
+    setOpenPopover(null);
+    setEntryKey((k) => k + 1);
+    setEntryOverride('landing');
   }, []);
 
   const resetAllFilters = useCallback(() => {
@@ -344,132 +385,165 @@ export function MapExplorer({ initialData }: MapExplorerProps) {
 
   return (
     <main
-      data-surface={surface}
-      className="relative h-[100dvh] w-screen overflow-hidden bg-[var(--surface-bg)] text-[var(--surface-ink)]"
+      data-surface="paper"
+      className="rr-cursor relative h-[100dvh] w-screen overflow-hidden bg-[var(--rr-paper)] text-[#161616] [--rail-h:calc(178px+env(safe-area-inset-bottom))] sm:[--rail-h:calc(206px+env(safe-area-inset-bottom))]"
     >
       {/* 16mm animated film grain texture */}
       <div className="rr-grain" aria-hidden="true" />
 
-      {/* Full-viewport Mapbox GL JS Canvas */}
-      <MapboxCanvas
-        events={events}
-        selectedCity={selectedCity}
-        selectedEventSlug={selectedEventSlug}
-        hoveredEventId={hoveredEventId}
-        mapStyle={mapStyle}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        onBoundsChange={setMapBounds}
-        locateTarget={locateTarget}
-        tourRouteEvents={tourRouteEvents}
-        locale={locale}
-        t={t}
-      />
+      {/* Map UI is inert while the entry overlay is in front of it */}
+      <div className="contents" inert={entryStage !== 'done'}>
+        {/* The map, framed like a print pinned to the page */}
+        <div
+          data-surface={surface}
+          className="lumio-map-frame fixed top-[calc(100px+env(safe-area-inset-top))] right-3 bottom-[calc(var(--rail-h)+12px)] left-3 z-0 border border-[#161616] bg-[var(--surface-bg)] lg:top-20 lg:right-5 lg:bottom-5 lg:left-[400px]"
+        >
+          {(['-top-[3px] -left-[3px]', '-top-[3px] -right-[3px]', '-bottom-[3px] -left-[3px]', '-right-[3px] -bottom-[3px]'] as const).map(
+            (pos) => (
+              <span
+                key={pos}
+                aria-hidden="true"
+                className={`pointer-events-none absolute z-10 h-[5px] w-[5px] bg-[#161616] ${pos}`}
+              />
+            ),
+          )}
+          <MapboxCanvas
+            events={events}
+            selectedCity={selectedCity}
+            selectedEventSlug={selectedEventSlug}
+            hoveredEventId={hoveredEventId}
+            previewEventId={selectedEventSlug ? null : previewEventId}
+            mapStyle={mapStyle}
+            onSelectEvent={(ev) => {
+              setOpenPopover(null);
+              updateParams({ event: ev.slug });
+            }}
+            onBoundsChange={setMapBounds}
+            locateTarget={locateTarget}
+            tourRouteEvents={tourRouteEvents}
+            locale={locale}
+            t={t}
+          />
+        </div>
 
-      {/* Sharp Industrial 3-Zone Top Bar */}
-      <TopBar
-        locale={locale}
-        onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
-        t={t}
-        searchQuery={searchInput}
-        onSearchChange={setSearchInput}
-        selectedCity={selectedCity}
-        onSelectCity={(city) => updateParams({ city, event: null })}
-        selectedType={selectedType}
-        onSelectType={(type) => updateParams({ type, event: null })}
-        selectedPrice={selectedPrice}
-        onSelectPrice={(price) => updateParams({ price, event: null })}
-        selectedDate={selectedDate}
-        onSelectDate={(date) =>
-          updateParams({ date, from: null, to: null, event: null })
-        }
-        fromDate={fromDate}
-        toDate={toDate}
-        onDateRangeChange={(from, to) =>
-          updateParams({
-            date: null,
-            from: from || null,
-            to: to || null,
-            event: null,
-          })
-        }
-        eventCountsByDate={eventCountsByDate}
-        surface={surface}
-        onResetFilters={resetAllFilters}
-        mapStyle={mapStyle}
-        onSelectMapStyle={setMapStyle}
-        totalEvents={events.length}
-        lastSyncedAt={lastSyncedAt}
-        dbConfigured={dbConfigured}
-        cityCounts={cityCounts}
-        suggestionEvents={catalogEvents.length > 0 ? catalogEvents : events}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        onOpenSubmit={() => setSubmitOpen(true)}
-        openPopover={openPopover}
-        onOpenPopoverChange={setOpenPopover}
-      />
+        {/* Sharp Industrial 3-Zone Top Bar */}
+        <TopBar
+          locale={locale}
+          onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
+          t={t}
+          searchQuery={searchInput}
+          onSearchChange={setSearchInput}
+          selectedCity={selectedCity}
+          onSelectCity={(city) => updateParams({ city, event: null })}
+          selectedType={selectedType}
+          onSelectType={(type) => updateParams({ type, event: null })}
+          selectedPrice={selectedPrice}
+          onSelectPrice={(price) => updateParams({ price, event: null })}
+          selectedDate={selectedDate}
+          onSelectDate={(date) =>
+            updateParams({ date, from: null, to: null, event: null })
+          }
+          fromDate={fromDate}
+          toDate={toDate}
+          onDateRangeChange={(from, to) =>
+            updateParams({
+              date: null,
+              from: from || null,
+              to: to || null,
+              event: null,
+            })
+          }
+          eventCountsByDate={eventCountsByDate}
+          surface={surface}
+          onResetFilters={resetAllFilters}
+          mapStyle={mapStyle}
+          onSelectMapStyle={setMapStyle}
+          totalEvents={events.length}
+          lastSyncedAt={lastSyncedAt}
+          dbConfigured={dbConfigured}
+          cityCounts={cityCounts}
+          suggestionEvents={catalogEvents.length > 0 ? catalogEvents : events}
+          onSelectEvent={(ev) => {
+            setOpenPopover(null);
+            updateParams({ event: ev.slug });
+          }}
+          onOpenSubmit={openSubmitPage}
+          onBackHome={backToHome}
+          openPopover={openPopover}
+          onOpenPopoverChange={setOpenPopover}
+        />
 
-      {/* Print-Proof Roster Grid & Tilted Dark Editorial Detail Modal */}
-      <UnifiedEventCard
-        events={rosterEvents}
-        loading={loading}
-        dbConfigured={dbConfigured}
-        selectedEvent={selectedEvent}
-        selectedCity={selectedCity}
-        selectedType={selectedType}
-        selectedPrice={selectedPrice}
-        selectedDate={selectedDate}
-        fromDate={fromDate}
-        toDate={toDate}
-        searchQuery={urlQuery}
-        rosterTab={rosterTab}
-        onSelectRosterTab={setRosterTab}
-        allCount={events.length}
-        inViewCount={inViewEvents.length}
-        savedCount={savedEvents.length}
-        savedIds={savedIds}
-        onToggleSave={toggleSaveShow}
-        onLocateMe={handleLocateMe}
-        locating={locating}
-        tourRouteActive={tourRouteEvents.length >= 2}
-        onClearCity={() => updateParams({ city: null, event: null })}
-        onClearType={() => updateParams({ type: null, event: null })}
-        onClearPrice={() => updateParams({ price: null, event: null })}
-        onClearDate={() => updateParams({ date: null, from: null, to: null, event: null })}
-        onClearSearch={() => {
-          setSearchDraft(null);
-          updateParams({ q: null, event: null });
-        }}
-        onSelectEvent={(ev) => {
-          setOpenPopover(null);
-          updateParams({ event: ev.slug });
-        }}
-        onCloseDetail={() => updateParams({ event: null })}
-        onSelectArtist={(artist) => {
-          setSearchInput(artist);
-          updateParams({ q: artist, event: null });
-        }}
-        onHoverEvent={setHoveredEventId}
-        locale={locale}
-        t={t}
-      />
+        {/* Show list / show detail, on the page's left edge */}
+        <ShowRail
+          initialDesktop={initialDesktop}
+          events={events}
+          loading={loading}
+          dbConfigured={dbConfigured}
+          selectedEvent={selectedEvent}
+          selectedCity={selectedCity}
+          selectedType={selectedType}
+          selectedPrice={selectedPrice}
+          selectedDate={selectedDate}
+          fromDate={fromDate}
+          toDate={toDate}
+          searchQuery={urlQuery}
+          rosterTab={rosterTab}
+          onSelectRosterTab={setRosterTab}
+          inViewEvents={inViewEvents}
+          catalogEvents={catalogEvents}
+          onLocateMe={handleLocateMe}
+          locating={locating}
+          tourRouteActive={tourRouteEvents.length >= 2}
+          onClearCity={() => updateParams({ city: null, event: null })}
+          onClearType={() => updateParams({ type: null, event: null })}
+          onClearPrice={() => updateParams({ price: null, event: null })}
+          onClearDate={() => updateParams({ date: null, from: null, to: null, event: null })}
+          onClearSearch={() => {
+            setSearchDraft(null);
+            updateParams({ q: null, event: null });
+          }}
+          onSelectEvent={(ev) => {
+            setOpenPopover(null);
+            updateParams({ event: ev.slug });
+          }}
+          onCloseDetail={() => updateParams({ event: null })}
+          onSelectArtist={(artist) => {
+            setSearchInput(artist);
+            updateParams({ q: artist, event: null });
+          }}
+          onHoverEvent={setHoveredEventId}
+          onPreviewEvent={setPreviewEventId}
+          locale={locale}
+          t={t}
+        />
 
-      {/* Skeuomorphic Chrome + Crimson LED Arcade Coin-Slot Widget */}
-      <ArcadeCoinSlot onClick={() => setSubmitOpen(true)} t={t} />
+      </div>
 
-      {/* Community Submission Modal */}
-      <SubmitEventModal
-        open={submitOpen}
-        onClose={() => setSubmitOpen(false)}
-        defaultCity={selectedCity}
-        locale={locale}
-        t={t}
-      />
+      {/* First-visit intro loader + landing hero, in front of the live map */}
+      {entryStage === 'pending' && (
+        <div className="lumio-entry-boot fixed inset-0 z-[60] bg-[#050505]" aria-hidden="true" />
+      )}
+      {(entryStage === 'intro' || entryStage === 'landing') && (
+        <Suspense
+          fallback={
+            <div
+              className={`fixed inset-0 z-[60] ${entryStage === 'intro' ? 'bg-[#050505]' : 'rr-paper'}`}
+              aria-hidden="true"
+            />
+          }
+        >
+          <EntrySequence
+            key={entryKey}
+            startAt={entryStage}
+            locale={locale}
+            onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
+            t={t}
+            posters={entryPosters}
+            upcoming={entryUpcoming}
+            onEnter={handleEnter}
+          />
+        </Suspense>
+      )}
     </main>
   );
 }

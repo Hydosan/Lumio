@@ -15,10 +15,12 @@ interface SubmitEventModalProps {
   defaultCity: string;
   locale: Locale;
   t: Messages;
+  /** `modal` (default) floats over the page; `page` sits in the /submit page. */
+  variant?: 'modal' | 'page';
 }
 
 const UNDERLINE_INPUT =
-  'h-9 w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent font-mono text-xs text-[var(--surface-ink)] placeholder:text-[var(--surface-ink)]/40 focus:border-[var(--surface-border)] focus:outline-none';
+  'h-10 w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent text-[15px] sm:h-9 sm:text-[13px] text-[var(--surface-ink)] placeholder:text-[var(--surface-ink)]/40 focus:border-[var(--surface-border)] focus:outline-none';
 
 export function SubmitEventModal({
   open,
@@ -26,7 +28,9 @@ export function SubmitEventModal({
   defaultCity,
   locale,
   t,
+  variant = 'modal',
 }: SubmitEventModalProps) {
+  const isPage = variant === 'page';
   const [title, setTitle] = useState('');
   const [artistsRaw, setArtistsRaw] = useState('');
   const [eventType, setEventType] = useState<EventType>('livehouse');
@@ -147,16 +151,24 @@ export function SubmitEventModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+      className={
+        isPage
+          ? 'w-full'
+          : 'fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm'
+      }
+      role={isPage ? undefined : 'dialog'}
+      aria-modal={isPage ? undefined : true}
       aria-label={t.submit.title}
     >
-      <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-none border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--surface-ink)]">
-        <div className="flex items-start justify-between border-b border-[var(--surface-border-subtle)] px-5 py-4">
+      <div
+        className={`flex w-full flex-col rounded-none border border-[var(--surface-border)] bg-[var(--surface-bg)] text-[var(--surface-ink)] ${
+          isPage ? '' : 'max-h-[90dvh] max-w-xl overflow-hidden'
+        }`}
+      >
+        <div className={`items-start justify-between border-b border-[var(--surface-border-subtle)] px-5 py-4 ${isPage ? 'hidden' : 'flex'}`}>
           <div>
             <h2 className="text-lg font-semibold tracking-tight">④ {t.submit.title}</h2>
-            <p className="mt-0.5 font-mono text-[11px] text-[var(--surface-secondary)]">
+            <p className="mt-0.5 text-[11px] text-[var(--surface-secondary)]">
               {t.submit.subtitle}
             </p>
           </div>
@@ -173,15 +185,15 @@ export function SubmitEventModal({
         {submitted ? (
           <div className="flex flex-col items-center justify-center space-y-3 p-8 text-center">
             <CheckCircle2 className="h-10 w-10 text-[#E51919]" aria-hidden="true" />
-            <h3 className="text-base font-bold uppercase">{t.submit.successTitle}</h3>
-            <p className="max-w-sm font-mono text-xs leading-relaxed text-[var(--surface-secondary)]">
+            <h3 className="text-base font-semibold uppercase">{t.submit.successTitle}</h3>
+            <p className="max-w-sm text-xs leading-relaxed text-[var(--surface-secondary)]">
               {t.submit.successBody}
             </p>
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={resetForm}
-                className="cursor-pointer rounded-none border border-[var(--surface-border)] px-4 py-2 font-mono text-xs font-semibold uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                className="cursor-pointer rounded-none border border-[var(--surface-border)] px-4 py-2 text-xs font-semibold uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
               >
                 {t.submit.submitAnother}
               </button>
@@ -191,7 +203,7 @@ export function SubmitEventModal({
                   resetForm();
                   onClose();
                 }}
-                className="cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-4 py-2 font-mono text-xs font-bold text-[var(--surface-invert-ink)] uppercase hover:opacity-85"
+                className="cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-4 py-2 text-xs font-semibold text-[var(--surface-invert-ink)] uppercase hover:opacity-85"
               >
                 {t.drawer.close}
               </button>
@@ -199,9 +211,9 @@ export function SubmitEventModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col text-xs">
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div className={`flex-1 space-y-4 p-5 ${isPage ? 'text-[13px]' : 'overflow-y-auto'}`}>
             {errorMsg && (
-              <div className="border border-[#E51919] bg-[#E51919]/10 px-3 py-2 font-mono text-xs text-[#E51919] uppercase">
+              <div className="border border-[#E51919] bg-[#E51919]/10 px-3 py-2 text-xs text-[#E51919] uppercase">
                 {errorMsg}
               </div>
             )}
@@ -219,7 +231,7 @@ export function SubmitEventModal({
             />
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.eventTitle}
               </label>
               <input
@@ -233,7 +245,7 @@ export function SubmitEventModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.eventType}
                 </label>
                 <RebellionSelect<EventType>
@@ -249,7 +261,7 @@ export function SubmitEventModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.platform}
                 </label>
                 <RebellionSelect<SourcePlatform>
@@ -269,7 +281,7 @@ export function SubmitEventModal({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.city}
                 </label>
                 <RebellionSelect
@@ -289,7 +301,7 @@ export function SubmitEventModal({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.startTime}
                 </label>
                 <CalendarPicker
@@ -304,7 +316,7 @@ export function SubmitEventModal({
             </div>
 
             <div className="relative">
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.venueName}
               </label>
               <input
@@ -325,7 +337,7 @@ export function SubmitEventModal({
                           if (v.address) setAddress(v.address);
                           setSuggestionResult({ query: '', items: [] });
                         }}
-                        className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left font-mono text-xs hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                        className="flex w-full cursor-pointer items-center justify-between px-2.5 py-1.5 text-left text-xs hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
                       >
                         <span className="font-semibold">{v.nameZh}</span>
                         <span className="truncate pl-2 text-[11px] opacity-70">
@@ -339,7 +351,7 @@ export function SubmitEventModal({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.address}
               </label>
               <input
@@ -351,7 +363,7 @@ export function SubmitEventModal({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.artists}
               </label>
               <input
@@ -364,7 +376,7 @@ export function SubmitEventModal({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.priceMin}
                 </label>
                 <input
@@ -376,7 +388,7 @@ export function SubmitEventModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+                <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                   {t.submit.priceMax}
                 </label>
                 <input
@@ -390,7 +402,7 @@ export function SubmitEventModal({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.ticketUrl}
               </label>
               <input
@@ -404,7 +416,7 @@ export function SubmitEventModal({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.posterUrl}
               </label>
               <input
@@ -417,30 +429,34 @@ export function SubmitEventModal({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[10px] font-semibold tracking-[0.1em] text-[var(--surface-secondary)] uppercase">
+              <label className="mb-1 block text-[12px] font-semibold text-[var(--surface-secondary)] uppercase sm:text-[11px]">
                 {t.submit.notes}
               </label>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent py-2 font-mono text-xs text-[var(--surface-ink)] focus:border-[var(--surface-border)] focus:outline-none"
+                className="w-full rounded-none border-b border-[var(--surface-border-subtle)] bg-transparent py-2 text-xs text-[var(--surface-ink)] focus:border-[var(--surface-border)] focus:outline-none"
               />
             </div>
             </div>
 
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--surface-border-subtle)] bg-[var(--surface-bg)] px-5 py-3">
+            <div
+              className={`flex shrink-0 items-center justify-end gap-2 border-t border-[var(--surface-border-subtle)] bg-[var(--surface-bg)] px-5 py-3 ${
+                isPage ? 'sticky bottom-0 pb-[max(12px,env(safe-area-inset-bottom))]' : ''
+              }`}
+            >
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 cursor-pointer rounded-none border border-[var(--surface-border)] px-4 font-mono font-semibold uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
+                className="h-9 cursor-pointer rounded-none border border-[var(--surface-border)] px-4 font-semibold uppercase hover:bg-[var(--surface-invert-bg)] hover:text-[var(--surface-invert-ink)]"
               >
                 {t.submit.cancel}
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-9 cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-5 font-mono font-bold text-[var(--surface-invert-ink)] uppercase transition-opacity hover:opacity-85 disabled:opacity-40"
+                className="h-9 cursor-pointer rounded-none border border-[var(--surface-border)] bg-[var(--surface-invert-bg)] px-5 font-semibold text-[var(--surface-invert-ink)] uppercase transition-opacity hover:opacity-85 disabled:opacity-40"
               >
                 {submitting ? t.submit.submitting : t.submit.submitBtn}
               </button>

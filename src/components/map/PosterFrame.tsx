@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   DEFAULT_POSTER_URL,
   getDisplayPosterUrl,
@@ -16,6 +16,10 @@ interface PosterFrameProps {
   priority?: boolean;
   showSeeMoreHover?: boolean;
   seeMoreLabel?: string;
+  /** View-transition name, for the poster a tapped card grows into. */
+  transitionName?: string;
+  /** Marks this poster as the one a tap morphs from. */
+  dataVtPoster?: boolean;
 }
 
 /**
@@ -32,27 +36,56 @@ export function PosterFrame({
   priority = false,
   showSeeMoreHover = false,
   seeMoreLabel = 'SEE MORE',
+  transitionName,
+  dataVtPoster = false,
 }: PosterFrameProps) {
   const remoteSrc = getDisplayPosterUrl(posterUrl, imageWidth);
+  // A 120px copy (a few KB, usually cached from the lists) shows at once,
+  // blurred, while the full poster loads; it also fills the letterbox.
+  const thumbSrc = getDisplayPosterUrl(posterUrl, 120);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const useDefaultPoster = !remoteSrc || failedSrc === remoteSrc;
   const activeSrc = useDefaultPoster ? DEFAULT_POSTER_URL : remoteSrc;
+  const loaded = useDefaultPoster || loadedSrc === activeSrc;
+  // Images already in the cache can finish before hydration attaches onLoad
+  const markIfComplete = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img?.complete && img.naturalWidth > 0) setLoadedSrc(activeSrc);
+    },
+    [activeSrc],
+  );
 
   return (
     <div
       className={`group/poster relative w-full overflow-hidden rounded-none bg-[#161616] select-none ${className}`}
       data-serial={serial}
+      data-vt-poster={dataVtPoster ? '' : undefined}
+      style={transitionName ? { viewTransitionName: transitionName } : undefined}
     >
-      {!useDefaultPoster && (
-        // Ambient blurred backdrop prevents harsh letterboxing on wide/square posters
+      {!useDefaultPoster && thumbSrc && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={activeSrc}
+          src={thumbSrc}
           alt=""
           aria-hidden="true"
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-xl saturate-125"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-xl saturate-125"
+        />
+      )}
+      {!useDefaultPoster && thumbSrc && thumbSrc !== activeSrc && (
+        // Blurred stand-in in the poster's own shape until the sharp one arrives
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={thumbSrc}
+          alt=""
+          aria-hidden="true"
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          className={`pointer-events-none absolute inset-0 z-[5] h-full w-full object-contain blur-[6px] transition-opacity duration-300 ${
+            loaded ? 'opacity-0' : 'opacity-100'
+          }`}
         />
       )}
 
@@ -63,14 +96,16 @@ export function PosterFrame({
         alt={title}
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
+        ref={markIfComplete}
+        onLoad={() => setLoadedSrc(activeSrc)}
         onError={() => {
           if (!useDefaultPoster && remoteSrc) {
             setFailedSrc(remoteSrc);
           }
         }}
-        className={`relative z-10 h-full w-full ${
+        className={`relative z-10 h-full w-full transition-opacity duration-300 ${
           useDefaultPoster ? 'object-cover' : 'object-contain'
-        }`}
+        } ${loaded ? 'opacity-100' : 'opacity-0'}`}
       />
 
       {showSeeMoreHover && (
