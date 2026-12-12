@@ -22,7 +22,6 @@
   },
   "dependencies": {
     "@vercel/functions": "^3.13.0",
-    "@vercel/schedules": "^0.0.4",
     "@vinext/cloudflare": "^1.5.1",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",

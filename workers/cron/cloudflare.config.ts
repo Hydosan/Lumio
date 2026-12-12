@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
 
 /**
  * Scheduler for the lumio app Worker. Cloudflare cron runs in UTC, so the
- * schedules below are the Asia/Shanghai times from the old vercel.json.
+ * schedules below are the Asia/Shanghai times the app has always synced on.
  */
 export default defineConfig({
   worker: defineWorker({
