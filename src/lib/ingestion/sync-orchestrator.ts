@@ -189,7 +189,7 @@ export async function runShowstartSync(options: {
     try {
       const params = routePathToListParams(feed.routePath);
       if (!params) throw new Error(`Unsupported route path ${feed.routePath}`);
-      const maxPages = params.keyword ? 1 : params.cityCode === '0' ? 6 : 2;
+      const maxPages = params.keyword ? 3 : params.cityCode === '0' ? 6 : 2;
       const activities = await client.listAll(params, maxPages);
       const parsedItems = activities
         .map((item) => activityToParsedEvent(item, { cityHintZh: feed.cityHintZh }))
