@@ -33,7 +33,7 @@ async function SubmitContent({ searchParams }: { searchParams: PageSearchParams 
       <SiteHeader locale={locale} path="/submit" current="submit" />
       <main className="mx-auto grid max-w-[1440px] gap-8 px-3 pb-16 sm:px-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
         <div className="pt-8 sm:pt-14 lg:sticky lg:top-16 lg:self-start">
-          <h1 className="text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,7vw,112px)]">
+          <h1 data-print={t.pages.submitTitle} className="rr-print text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,7vw,112px)]">
             {t.pages.submitTitle}
           </h1>
           <p className="mt-4 max-w-[40ch] text-[16px] leading-snug text-[#161616]/70">{t.pages.submitLede}</p>

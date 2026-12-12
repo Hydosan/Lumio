@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import {
   buildOptimizedShowstartUrl,
   isAllowedPosterUrl,
@@ -81,6 +81,14 @@ async function loadAndCachePoster(
   return null;
 }
 
+const CACHE_HEADERS = 'public, max-age=604800, s-maxage=604800, immutable';
+
+/** Cloudflare's per-colo cache: survives isolate restarts, unlike the Map above. */
+function edgeCache(): Cache | null {
+  const store = (globalThis as { caches?: CacheStorage & { default?: Cache } }).caches;
+  return store?.default ?? null;
+}
+
 export async function GET(request: NextRequest): Promise<Response> {
   const targetUrl = request.nextUrl.searchParams.get('url')?.trim();
   const width = normalizePosterWidth(request.nextUrl.searchParams.get('w'));
@@ -97,16 +105,35 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   const cacheKey = `${width}|${targetUrl}`;
+  const edge = edgeCache();
+  const edgeKey = new Request(`https://poster-cache.lumio/${width}/${encodeURIComponent(targetUrl)}`);
   const cached = getFromCache(cacheKey);
   if (cached) {
     return new NextResponse(cached.bytes, {
       status: 200,
       headers: {
         'content-type': cached.contentType,
-        'cache-control': 'public, max-age=604800, s-maxage=604800, immutable',
+        'cache-control': CACHE_HEADERS,
         'x-poster-cache': 'HIT',
       },
     });
+  }
+
+  if (edge) {
+    try {
+      const hit = await edge.match(edgeKey);
+      if (hit) {
+        const bytes = await hit.arrayBuffer();
+        const contentType = hit.headers.get('content-type') ?? 'image/webp';
+        setInCache(cacheKey, { bytes, contentType, cachedAt: Date.now() });
+        return new NextResponse(bytes, {
+          status: 200,
+          headers: { 'content-type': contentType, 'cache-control': CACHE_HEADERS, 'x-poster-cache': 'EDGE' },
+        });
+      }
+    } catch {
+      // Cache unavailable: fetch upstream
+    }
   }
 
   let pending = inFlightRequests.get(cacheKey);
@@ -127,11 +154,23 @@ export async function GET(request: NextRequest): Promise<Response> {
     return NextResponse.json({ error: 'POSTER_FETCH_TIMEOUT' }, { status: 504 });
   }
 
+  if (edge) {
+    const copy = new Response(loaded.bytes.slice(0), {
+      headers: { 'content-type': loaded.contentType, 'cache-control': CACHE_HEADERS },
+    });
+    // Stored after the response goes out
+    try {
+      after(() => edge.put(edgeKey, copy).catch(() => {}));
+    } catch {
+      void edge.put(edgeKey, copy).catch(() => {});
+    }
+  }
+
   return new NextResponse(loaded.bytes, {
     status: 200,
     headers: {
       'content-type': loaded.contentType,
-      'cache-control': 'public, max-age=604800, s-maxage=604800, immutable',
+      'cache-control': CACHE_HEADERS,
       'x-poster-cache': 'MISS',
     },
   });

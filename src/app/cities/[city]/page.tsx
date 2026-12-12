@@ -55,7 +55,7 @@ async function CityContent({ params, searchParams }: { params: Params; searchPar
 
         <div className="mt-4 flex flex-col gap-6 border-b border-[#161616] pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h1 className="-ml-[0.04em] text-[72px] leading-[0.85] font-medium tracking-[-0.05em] sm:text-[clamp(96px,14vw,224px)]">
+            <h1 data-print={locale === 'zh' ? cityZh : cityEn} className="rr-print -ml-[0.04em] text-[72px] leading-[0.85] font-medium tracking-[-0.05em] sm:text-[clamp(96px,14vw,224px)]">
               {locale === 'zh' ? cityZh : cityEn}
             </h1>
             <p className="mt-5 text-[18px] font-medium sm:mt-8">

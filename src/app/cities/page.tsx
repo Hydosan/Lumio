@@ -35,7 +35,7 @@ async function CitiesContent({ searchParams }: { searchParams: PageSearchParams 
       <SiteHeader locale={locale} path="/cities" current="cities" />
       <main className="mx-auto max-w-[1440px] px-3 sm:px-5">
         <div className="flex items-end justify-between gap-4 pt-8 sm:pt-14">
-          <h1 className="text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,8vw,128px)]">
+          <h1 data-print={t.pages.citiesTitle} className="rr-print text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,8vw,128px)]">
             {t.pages.citiesTitle}
           </h1>
           <span className="text-[44px] leading-[0.9] font-medium tracking-[-0.04em] text-[#E51919] tabular-nums sm:text-[clamp(64px,8vw,128px)]">

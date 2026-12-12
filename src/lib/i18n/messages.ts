@@ -177,6 +177,18 @@ export interface Messages {
     expandPoster: string;
     closePoster: string;
     zoomPoster: string;
+    filtersBtn: string;
+    showResults: string;
+    share: string;
+    linkCopied: string;
+    save: string;
+    saved: string;
+    savedShows: string;
+    addToCalendar: string;
+    dragHandle: string;
+    nextShow: string;
+    prevShow: string;
+    upNext: string;
   };
 }
 
@@ -354,6 +366,18 @@ export const MESSAGES: Record<Locale, Messages> = {
       expandPoster: '放大海报',
       closePoster: '关闭',
       zoomPoster: '点按放大',
+      filtersBtn: '筛选',
+      showResults: '查看 {n} 场演出',
+      share: '分享',
+      linkCopied: '链接已复制',
+      save: '想去',
+      saved: '已想去',
+      savedShows: '想去',
+      addToCalendar: '加入日历',
+      dragHandle: '拖动展开或收起',
+      nextShow: '下一场',
+      prevShow: '上一场',
+      upNext: '最近的演出',
     },
     landing: {
       loading: 'LOADING...',
@@ -545,6 +569,18 @@ export const MESSAGES: Record<Locale, Messages> = {
       expandPoster: 'Enlarge poster',
       closePoster: 'Close',
       zoomPoster: 'Tap to zoom',
+      filtersBtn: 'Filters',
+      showResults: 'Show {n} shows',
+      share: 'Share',
+      linkCopied: 'Link copied',
+      save: 'Want to go',
+      saved: 'Going',
+      savedShows: 'Saved',
+      addToCalendar: 'Add to calendar',
+      dragHandle: 'Drag to expand or collapse',
+      nextShow: 'Next show',
+      prevShow: 'Previous show',
+      upNext: 'Coming up',
     },
     landing: {
       loading: 'LOADING...',

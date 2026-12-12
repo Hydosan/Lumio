@@ -11,7 +11,8 @@ import {
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
 import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
-import type { EntryAction } from '../landing/EntrySequence';
+import type { EntryAction, EntryShow } from '../landing/EntrySequence';
+import { formatEditorialDate } from './formatters';
 import { MapboxCanvas, type MapboxStyleKey } from './MapboxCanvas';
 import { TopBar } from './TopBar';
 import { ShowRail } from './ShowRail';
@@ -86,6 +87,7 @@ export function MapExplorer() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [cityCounts, setCityCounts] = useState<CityCountItem[]>([]);
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
+  const [previewEventId, setPreviewEventId] = useState<string | null>(null);
   const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
   const [openPopover, setOpenPopover] = useState<'filters' | 'settings' | null>(null);
 
@@ -215,7 +217,21 @@ export function MapExplorer() {
     return [...urls];
   }, [catalogEvents]);
 
-  const handleEnter = useCallback((action: EntryAction) => {
+  // Phones: the next few shows under the landing's mic
+  const entryUpcoming = useMemo<EntryShow[]>(() => {
+    return catalogEvents
+      .filter((ev) => ev.posterUrl)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .slice(0, 4)
+      .map((ev) => ({
+        slug: ev.slug,
+        title: ev.title,
+        thumbUrl: getDisplayPosterUrl(ev.posterUrl, 120) ?? DEFAULT_POSTER_URL,
+        dateLabel: formatEditorialDate(ev.startTime, locale),
+      }));
+  }, [catalogEvents, locale]);
+
+  const handleEnter = useCallback((action: EntryAction, showSlug?: string) => {
     try {
       localStorage.setItem(ENTRY_SEEN_KEY, '1');
     } catch {
@@ -227,7 +243,8 @@ export function MapExplorer() {
       return;
     }
     setEntryOverride('done');
-    if (searchParams.has('home')) updateParams({ home: null });
+    if (showSlug) updateParams({ home: null, event: showSlug });
+    else if (searchParams.has('home')) updateParams({ home: null });
   }, [locale, router, searchParams, updateParams]);
 
   const openSubmitPage = useCallback(() => {
@@ -295,6 +312,7 @@ export function MapExplorer() {
             selectedCity={selectedCity}
             selectedEventSlug={selectedEventSlug}
             hoveredEventId={hoveredEventId}
+            previewEventId={selectedEventSlug ? null : previewEventId}
             mapStyle={mapStyle}
             onSelectEvent={(ev) => {
               setOpenPopover(null);
@@ -377,6 +395,7 @@ export function MapExplorer() {
             updateParams({ q: artist, event: null });
           }}
           onHoverEvent={setHoveredEventId}
+          onPreviewEvent={setPreviewEventId}
           locale={locale}
           t={t}
         />
@@ -403,6 +422,7 @@ export function MapExplorer() {
             onSelectLocale={(nextLang) => updateParams({ lang: nextLang })}
             t={t}
             posters={entryPosters}
+            upcoming={entryUpcoming}
             onEnter={handleEnter}
           />
         </Suspense>

@@ -4,6 +4,7 @@ import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
 import type { PriceFilter } from '@/lib/events/server';
 import type { CityCountItem } from '@/lib/events/types';
 import { getMessages, type Locale } from '@/lib/i18n';
+import { FilterSheet } from './FilterSheet';
 
 export interface ShowFilterState {
   city: string | null;
@@ -41,7 +42,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
       href={href}
       scroll={false}
       aria-current={active ? 'true' : undefined}
-      className={`inline-flex shrink-0 items-baseline gap-1.5 border px-2.5 py-1 text-[14px] font-medium whitespace-nowrap transition-colors ${
+      className={`rr-press inline-flex shrink-0 items-baseline gap-1.5 border px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap transition-colors sm:py-1 ${
         active
           ? 'border-[#161616] bg-[#161616] text-[#efefef]'
           : 'border-[#161616]/30 hover:border-[#161616]'
@@ -54,12 +55,9 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-2 border-b border-[#161616]/20 py-2 sm:grid-cols-[72px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-2 border-b border-[#161616]/20 py-3 sm:grid-cols-[72px_minmax(0,1fr)] sm:items-center sm:py-2">
       <span className="text-[13px] text-[#161616]/55">{label}</span>
-      {/* One scrolling line on phones, wrapping on wider screens */}
-      <div className="-my-1 flex gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-        {children}
-      </div>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }
@@ -69,10 +67,12 @@ export function ShowFilters({
   state,
   cities,
   locale,
+  count,
 }: {
   state: ShowFilterState;
   cities: CityCountItem[];
   locale: Locale;
+  count: number;
 }) {
   const t = getMessages(locale);
   const active = Boolean(state.city || state.type !== 'all' || state.date !== 'all' || state.price !== 'all' || state.q);
@@ -95,6 +95,18 @@ export function ShowFilters({
     ['200', t.pages.priceUnder.replace('{n}', '200')],
     ['300', t.pages.priceUnder.replace('{n}', '300')],
   ];
+
+  const cityLabel = state.city
+    ? (cities.find((c) => c.cityZh === state.city)?.[locale === 'zh' ? 'cityZh' : 'cityEn'] ?? state.city)
+    : null;
+  const summary: Array<{ key: string; label: string; href: string }> = [];
+  if (cityLabel) summary.push({ key: 'city', label: cityLabel, href: hrefWith(state, locale, { city: null }) });
+  if (state.date !== 'all')
+    summary.push({ key: 'date', label: dates.find(([v]) => v === state.date)?.[1] ?? '', href: hrefWith(state, locale, { date: null }) });
+  if (state.type !== 'all')
+    summary.push({ key: 'type', label: types.find(([v]) => v === state.type)?.[1] ?? '', href: hrefWith(state, locale, { type: null }) });
+  if (state.price !== 'all')
+    summary.push({ key: 'price', label: prices.find(([v]) => v === state.price)?.[1] ?? '', href: hrefWith(state, locale, { price: null }) });
 
   return (
     <div className="mt-6">
@@ -119,7 +131,23 @@ export function ShowFilters({
         </button>
       </form>
 
-      <div className="mt-2">
+      <FilterSheet
+        label={t.pages.filtersBtn}
+        activeCount={summary.length}
+        resultsLabel={t.pages.showResults.replace('{n}', String(count))}
+        summary={summary.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            scroll={false}
+            className="rr-press inline-flex h-9 shrink-0 items-center gap-1 border border-[#161616] px-2.5 text-[14px] font-medium whitespace-nowrap"
+          >
+            {item.label}
+            <X className="h-3 w-3" aria-hidden="true" />
+          </Link>
+        ))}
+      >
+      <div className="sm:mt-2">
         <Row label={t.pages.filterCity}>
           <Chip href={hrefWith(state, locale, { city: null })} active={!state.city}>
             {t.pages.allCities}
@@ -153,12 +181,13 @@ export function ShowFilters({
           ))}
         </Row>
       </div>
+      </FilterSheet>
 
       {active && (
         <Link
           href={hrefWith(state, locale, { city: null, type: null, date: null, price: null, q: null })}
           scroll={false}
-          className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919]"
+          className="mt-3 hidden items-center gap-1 text-[14px] font-medium underline sm:inline-flex decoration-1 underline-offset-[3px] hover:text-[#E51919]"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           {t.pages.clearFilters}

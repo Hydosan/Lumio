@@ -29,6 +29,8 @@ interface MapboxCanvasProps {
   selectedCity: string;
   selectedEventSlug: string | null;
   hoveredEventId: string | null;
+  /** Phones: the show centred in the peek strip; the map glides to it. */
+  previewEventId?: string | null;
   mapStyle: MapboxStyleKey;
   onSelectEvent: (event: EventListItem) => void;
   locale: Locale;
@@ -759,6 +761,7 @@ export function MapboxCanvas({
   selectedCity,
   selectedEventSlug,
   hoveredEventId,
+  previewEventId = null,
   mapStyle,
   onSelectEvent,
   locale,
@@ -795,8 +798,9 @@ export function MapboxCanvas({
   );
 
   const activeKey = useMemo(() => {
-    if (hoveredEventId) {
-      const h = events.find((e) => e.id === hoveredEventId);
+    const pointedId = hoveredEventId ?? (selectedEventSlug ? null : previewEventId);
+    if (pointedId) {
+      const h = events.find((e) => e.id === pointedId);
       if (h) return `${h.lng.toFixed(5)},${h.lat.toFixed(5)}`;
     }
     if (selectedEventSlug) {
@@ -804,7 +808,7 @@ export function MapboxCanvas({
       if (s) return `${s.lng.toFixed(5)},${s.lat.toFixed(5)}`;
     }
     return '';
-  }, [events, hoveredEventId, selectedEventSlug]);
+  }, [events, hoveredEventId, previewEventId, selectedEventSlug]);
 
   const pinGroupsRef = useRef(pinGroups);
   const pinGroupByKeyRef = useRef(pinGroupByKey);
@@ -1124,6 +1128,18 @@ export function MapboxCanvas({
     }
     setSelected(null);
 
+    // Phones: glide along with the card strip
+    if (previewEventId) {
+      const target = events.find((e) => e.id === previewEventId);
+      if (target) {
+        const wgs = gcj02ToWgs84(target.lng, target.lat);
+        const opts = { center: [wgs.lng, wgs.lat] as [number, number], zoom: 12.2, pitch: 32, bearing: -8 };
+        if (reduce) map.jumpTo(opts);
+        else map.easeTo({ ...opts, duration: 900, essential: true });
+        return;
+      }
+    }
+
     if (selectedCity && selectedCity !== 'all') {
       const city = resolveChinaCity(selectedCity);
       if (city) {
@@ -1150,7 +1166,7 @@ export function MapboxCanvas({
           [minLng, minLat],
           [maxLng, maxLat],
         ],
-        { padding: small ? 28 : 64, maxZoom: 9 },
+        { padding: small ? 48 : 64, maxZoom: 9 },
       );
       if (camera) {
         move({ ...camera, pitch: 0, bearing: 0 }, 1800);
@@ -1158,7 +1174,7 @@ export function MapboxCanvas({
       }
     }
     move({ center: [112, 31.5], zoom: 4.1, pitch: 0, bearing: 0 }, 1800);
-  }, [mapReady, selectedCity, selectedEventSlug, events, pinGroups]);
+  }, [mapReady, selectedCity, selectedEventSlug, previewEventId, events, pinGroups]);
 
   // Tonight's venues flicker now and then like a neon sign: a few quick
   // on/off beats every few seconds. The map only redraws during the beats.

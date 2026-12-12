@@ -12,6 +12,14 @@ import { Starfield } from './Starfield';
 
 export type EntryAction = 'map' | 'shows' | 'cities' | 'submit';
 
+/** A show in the phone landing's "coming up" row. */
+export interface EntryShow {
+  slug: string;
+  title: string;
+  thumbUrl: string;
+  dateLabel: string;
+}
+
 interface EntrySequenceProps {
   /** `intro` plays the black loader first; `landing` jumps straight to the hero. */
   startAt: 'intro' | 'landing';
@@ -21,7 +29,9 @@ interface EntrySequenceProps {
   /** Poster URLs for the burn-reveal wall (same-origin only). */
   posters: string[];
   /** `map`: called once the exit wipe has finished. Other pages: straight away. */
-  onEnter: (action: EntryAction) => void;
+  onEnter: (action: EntryAction, showSlug?: string) => void;
+  /** Phones: the next few shows, filling the space under the mic. */
+  upcoming?: EntryShow[];
 }
 
 type Stage = 'intro' | 'landing' | 'leaving';
@@ -59,7 +69,15 @@ function playMicThump() {
  * menu whose hover burns through to a wall of gig posters, and an exit wipe
  * that yanks the mic up and reveals the live map underneath.
  */
-export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onEnter }: EntrySequenceProps) {
+export function EntrySequence({
+  startAt,
+  locale,
+  onSelectLocale,
+  t,
+  posters,
+  onEnter,
+  upcoming = [],
+}: EntrySequenceProps) {
   const [stage, setStage] = useState<Stage>(startAt === 'intro' ? 'intro' : 'landing');
   const [introStep, setIntroStep] = useState<IntroStep>(startAt === 'intro' ? 'boot' : 'drop');
   const [showSkip, setShowSkip] = useState(false);
@@ -100,7 +118,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
   }, []);
 
   const leave = useCallback(
-    (action: EntryAction) => {
+    (action: EntryAction, showSlug?: string) => {
       if (leavingRef.current) return;
       leavingRef.current = true;
       // Shows, cities and submit are their own pages: go straight there, with
@@ -113,7 +131,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
       setStage('leaving');
       setHoveredNav(null);
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      later(() => onEnter(action), reduced ? 60 : EXIT_WIPE_MS);
+      later(() => onEnter(action, showSlug), reduced ? 60 : EXIT_WIPE_MS);
     },
     [later, onEnter],
   );
@@ -276,7 +294,7 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
               <br />
               {t.landing.regionBottom}
             </p>
-            <h1 className="max-w-[86vw] text-[clamp(32px,10vw,44px)] leading-[0.92] font-medium tracking-[-0.03em] sm:max-w-[60vw] sm:text-[clamp(40px,calc(2.6vw+2.8vh),84px)]">
+            <h1 className="max-w-[92vw] text-[clamp(36px,11.5vw,52px)] leading-[0.92] font-medium tracking-[-0.03em] sm:max-w-[60vw] sm:text-[clamp(40px,calc(2.6vw+2.8vh),84px)]">
               <span className="-mt-[0.14em] block overflow-hidden pt-[0.14em] pb-[0.08em]">
                 <span className="rr-line block" style={{ animationDelay: '360ms' }}>
                   ① {t.landing.headlineTop}
@@ -288,6 +306,37 @@ export function EntrySequence({ startAt, locale, onSelectLocale, t, posters, onE
                 </span>
               </span>
             </h1>
+            {upcoming.length > 0 && (
+              <div className="rr-rise mb-3 sm:hidden [@media(max-height:700px)]:hidden" style={{ animationDelay: '520ms' }}>
+                <p className="text-[13px] font-medium">{t.pages.upNext}</p>
+                <ul className="mt-2 grid grid-cols-4 gap-2">
+                  {upcoming.slice(0, 4).map((show) => (
+                    <li key={show.slug} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => leave('map', show.slug)}
+                        aria-label={`${show.dateLabel} ${show.title}`}
+                        className="rr-press pointer-events-auto block w-full cursor-pointer text-left"
+                      >
+                        <span className="block aspect-[4/5] overflow-hidden bg-[#161616]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={show.thumbUrl}
+                            alt=""
+                            fetchPriority="high"
+                            decoding="async"
+                            className="h-full w-full object-cover"
+                          />
+                        </span>
+                        <span className="mt-1 block truncate text-[12px] font-medium text-[#E51919] tabular-nums">
+                          {show.dateLabel}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Legal footer */}

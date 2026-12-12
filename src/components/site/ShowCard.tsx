@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import type { EventListItem } from '@/lib/events/types';
 import type { Locale } from '@/lib/i18n';
 import { withLang } from '@/lib/site';
 import { formatEditorialDate, formatPriceRange } from '../map/formatters';
 import { PosterFrame } from '../map/PosterFrame';
 import { getMessages } from '@/lib/i18n';
+import { TransitionLink } from './TransitionLink';
 
 const DOT = 'pointer-events-none absolute h-[5px] w-[5px] bg-[#161616]';
 
@@ -12,11 +12,11 @@ const DOT = 'pointer-events-none absolute h-[5px] w-[5px] bg-[#161616]';
 export function ShowCard({ show, locale, showCity = true }: { show: EventListItem; locale: Locale; showCity?: boolean }) {
   const t = getMessages(locale);
   return (
-    <Link
+    <TransitionLink
       href={withLang(`/shows/${encodeURIComponent(show.slug)}`, locale)}
-      className="group flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E51919]"
+      className="rr-press group flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E51919]"
     >
-      <div className="relative w-full p-1">
+      <div className="relative w-full p-1" data-vt-poster="">
         <span aria-hidden="true" className={`${DOT} top-0 left-0`} />
         <span aria-hidden="true" className={`${DOT} top-0 right-0`} />
         <span aria-hidden="true" className={`${DOT} bottom-0 left-0`} />
@@ -34,6 +34,6 @@ export function ShowCard({ show, locale, showCity = true }: { show: EventListIte
         <span className="truncate">{show.venueName}</span>
         <span className="shrink-0 tabular-nums">{formatPriceRange(show.priceMin, show.priceMax, t, locale)}</span>
       </p>
-    </Link>
+    </TransitionLink>
   );
 }

@@ -50,7 +50,7 @@ async function ShowsContent({ searchParams }: { searchParams: PageSearchParams }
       <SiteHeader locale={locale} path="/shows" current="shows" />
       <main className="mx-auto max-w-[1440px] px-3 sm:px-5">
         <div className="flex items-end justify-between gap-4 pt-8 sm:pt-14">
-          <h1 className="text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,8vw,128px)]">
+          <h1 data-print={t.pages.showsTitle} className="rr-print text-[44px] leading-[0.9] font-medium tracking-[-0.04em] sm:text-[clamp(64px,8vw,128px)]">
             {t.pages.showsTitle}
           </h1>
           <span className="text-[44px] leading-[0.9] font-medium tracking-[-0.04em] text-[#E51919] tabular-nums sm:text-[clamp(64px,8vw,128px)]">
@@ -59,7 +59,7 @@ async function ShowsContent({ searchParams }: { searchParams: PageSearchParams }
         </div>
         <p className="mt-4 max-w-[48ch] text-[16px] leading-snug text-[#161616]/70">{t.pages.showsLede}</p>
 
-        <ShowFilters state={state} cities={cities} locale={locale} />
+        <ShowFilters state={state} cities={cities} locale={locale} count={shows.length} />
 
         {shows.length === 0 ? (
           <div className="mt-16 max-w-[40ch] pb-10">

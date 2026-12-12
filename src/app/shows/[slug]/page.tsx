@@ -1,4 +1,4 @@
-import { ExternalLink, MapPin, Navigation, Ticket } from 'lucide-react';
+import { MapPin, Navigation } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,6 +12,9 @@ import {
   formatPriceRange,
 } from '@/components/map/formatters';
 import { PageFallback } from '@/components/site/PageFallback';
+import { PosterTransitionTarget } from '@/components/site/PosterTransitionTarget';
+import { ShowActions } from '@/components/site/ShowActions';
+import { TicketButton } from '@/components/site/TicketButton';
 import { ShowCard } from '@/components/site/ShowCard';
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
@@ -54,9 +57,20 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
   const city = locale === 'zh' ? show.cityZh : show.cityEn;
   const cityHref = withLang(`/cities/${citySlug(show.cityZh)}`, locale);
   const isXhs = show.sourcePlatform === 'xiaohongshu';
+  const amapHref = `https://uri.amap.com/marker?position=${show.lng},${show.lat}&name=${encodeURIComponent(show.venueName)}`;
+  const mapHref = withLang(`/?event=${encodeURIComponent(show.slug)}`, locale);
+  const actionTarget = {
+    slug: show.slug,
+    title: show.title,
+    startTime: show.startTime,
+    endTime: show.endTime,
+    venueName: show.venueName,
+    cityZh: show.cityZh,
+    address: show.address,
+  };
 
   return (
-    <div className="rr-cursor min-h-[100dvh] bg-[var(--rr-paper)] text-[#161616]">
+    <div className="rr-cursor min-h-[100dvh] bg-[var(--rr-paper)] pb-[calc(72px+env(safe-area-inset-bottom))] text-[#161616] lg:pb-0">
       <SiteHeader locale={locale} path={`/shows/${encodeURIComponent(show.slug)}`} current="shows" />
       <main className="mx-auto max-w-[1440px] px-3 sm:px-5">
         <nav aria-label="breadcrumb" className="flex flex-wrap gap-x-2 pt-5 text-[14px] font-medium text-[#161616]/60">
@@ -77,16 +91,28 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               <span aria-hidden="true" className={`${DOT} bottom-0 left-0`} />
               <span aria-hidden="true" className={`${DOT} right-0 bottom-0`} />
               <ExpandablePoster posterUrl={show.posterUrl} title={show.title} locale={locale}>
-                <PosterFrame posterUrl={show.posterUrl} title={show.title} imageWidth={720} priority />
+                <PosterFrame
+                  posterUrl={show.posterUrl}
+                  title={show.title}
+                  imageWidth={720}
+                  priority
+                  transitionName="lumio-poster"
+                />
               </ExpandablePoster>
+              <PosterTransitionTarget id={show.slug} />
             </div>
           </div>
 
           <div className="min-w-0">
             <p className="text-[18px] font-medium text-[#E51919] tabular-nums">{formatCstDateTime(show.startTime, locale)}</p>
-            <h1 className="mt-2 text-[36px] leading-[0.95] font-medium tracking-[-0.035em] break-words sm:text-[clamp(44px,5vw,80px)]">
+            <h1
+              data-print={show.title}
+              className="rr-print mt-2 text-[36px] leading-[0.95] font-medium tracking-[-0.035em] break-words sm:text-[clamp(44px,5vw,80px)]"
+            >
               {show.title}
             </h1>
+
+            <ShowActions show={actionTarget} locale={locale} className="mt-5" />
 
             <dl className="mt-8 grid grid-cols-2 border-t border-[#161616]">
               <div className="col-span-2 border-b border-[#161616]/20 py-3">
@@ -145,40 +171,38 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               </p>
             )}
 
-            <div className="mt-8 flex flex-wrap gap-2">
+            <div className="mt-8 hidden flex-wrap gap-2 lg:flex">
               {show.ticketUrl ? (
-                <a
-                  href={show.ticketUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group inline-flex h-12 items-center gap-2 border border-[#161616] bg-[#161616] px-5 text-[16px] font-medium text-[#efefef] transition-colors hover:border-[#E51919] hover:bg-[#E51919]"
-                >
-                  <Ticket className="h-4 w-4" aria-hidden="true" />
-                  <RollText>{isXhs ? t.list.viewPost : t.drawer.getTickets}</RollText>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                </a>
+                <TicketButton href={show.ticketUrl} label={isXhs ? t.list.viewPost : t.drawer.getTickets} size="lg" />
               ) : (
                 <span className="inline-flex h-12 items-center border border-[#161616]/25 px-5 text-[15px] text-[#161616]/55">
                   {t.drawer.noTicketLink}
                 </span>
               )}
               <a
-                href={`https://uri.amap.com/marker?position=${show.lng},${show.lat}&name=${encodeURIComponent(show.venueName)}`}
+                href={amapHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rr-btn group inline-flex h-12 items-center gap-2 border border-[#161616] px-5 text-[16px] font-medium"
+                className="rr-btn rr-press group inline-flex h-12 items-center gap-2 border border-[#161616] px-5 text-[16px] font-medium"
               >
                 <Navigation className="h-4 w-4" aria-hidden="true" />
                 <RollText>{t.drawer.openInAmap}</RollText>
               </a>
               <Link
-                href={withLang(`/?event=${encodeURIComponent(show.slug)}`, locale)}
-                className="rr-btn group inline-flex h-12 items-center gap-2 border border-[#161616] px-5 text-[16px] font-medium"
+                href={mapHref}
+                className="rr-btn rr-press group inline-flex h-12 items-center gap-2 border border-[#161616] px-5 text-[16px] font-medium"
               >
                 <MapPin className="h-4 w-4" aria-hidden="true" />
                 <RollText>{t.pages.viewOnMap}</RollText>
               </Link>
             </div>
+            <Link
+              href={mapHref}
+              className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919] lg:hidden"
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {t.pages.viewOnMap}
+            </Link>
           </div>
         </article>
 
@@ -212,6 +236,26 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
         )}
       </main>
       <SiteFooter locale={locale} />
+
+      {/* Phones and tablets: buy and directions stay in reach while reading */}
+      <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_auto] gap-2 border-t border-[#161616] bg-[var(--rr-paper)] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5 lg:hidden">
+        {show.ticketUrl ? (
+          <TicketButton href={show.ticketUrl} label={isXhs ? t.list.viewPost : t.drawer.getTickets} />
+        ) : (
+          <span className="inline-flex h-11 items-center justify-center border border-[#161616]/25 px-3 text-[14px] text-[#161616]/55">
+            {t.drawer.noTicketLink}
+          </span>
+        )}
+        <a
+          href={amapHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rr-btn rr-press group inline-flex h-11 items-center justify-center gap-1.5 border border-[#161616] px-3 text-[15px] font-medium"
+        >
+          <Navigation className="h-4 w-4" aria-hidden="true" />
+          <RollText>{t.drawer.openInAmap}</RollText>
+        </a>
+      </div>
     </div>
   );
 }
