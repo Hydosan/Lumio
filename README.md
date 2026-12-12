@@ -16,6 +16,7 @@ Livehouse sets, arena concerts and festivals, gathered from ticketing platforms 
 ![Mapbox GL](https://img.shields.io/badge/Mapbox%20GL-3-161616?style=flat-square&logo=mapbox)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-161616?style=flat-square&logo=tailwindcss)
 ![Vitest](https://img.shields.io/badge/tested%20with-Vitest-161616?style=flat-square&logo=vitest)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-E51919?style=flat-square)](LICENSE)
 
 [Live site](https://lumio.lumio-live.workers.dev) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-reference)
 
@@ -50,6 +51,7 @@ Livehouse sets, arena concerts and festivals, gathered from ticketing platforms 
 - [API reference](#api-reference)
 - [Testing and quality](#testing-and-quality)
 - [Data sources and disclaimer](#data-sources-and-disclaimer)
+- [License](#license)
 
 ## Why LUMIO
 
@@ -320,6 +322,16 @@ The tests cover the Showstart and Xiaohongshu clients, the rap classifier, dedup
 ## Data sources and disclaimer
 
 Show information comes from public listings on [Showstart 秀动](https://www.showstart.com), public Xiaohongshu notes and community submissions. Posters belong to their organisers and are shown to identify each show. LUMIO does not sell tickets: times, prices and availability are set by the organisers and the official ticketing platforms, which every show page links to. To request a correction or removal, use the copyright page on the site.
+
+## License
+
+LUMIO's source code is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only).
+
+You may use, study, change and share the code. If you run a modified version as a public website or service, you must offer its users the complete source of your version under the same license.
+
+The license covers the code only. It does not cover the LUMIO name and logo, show listings and posters from third-party sources (which remain their owners' property), or third-party libraries (each under its own license).
+
+Copyright © 2026 Hydosan.
 
 <div align="center">
 <sub>Built for the scene. 为现场而做。</sub>
