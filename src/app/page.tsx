@@ -1,5 +1,15 @@
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { MapExplorer } from '@/components/map/MapExplorer';
+import { loadInitialEventsSnapshot } from '@/lib/events/load-initial';
+
+// Shows are read on the server, so the map and list have pins and cards on
+// first paint instead of an empty loading state
+async function InitialMapLoader() {
+  await connection();
+  const initialData = await loadInitialEventsSnapshot();
+  return <MapExplorer initialData={initialData} />;
+}
 
 export default function HomePage() {
   return (
@@ -16,7 +26,7 @@ export default function HomePage() {
           </div>
         }
       >
-        <MapExplorer />
+        <InitialMapLoader />
       </Suspense>
     </>
   );

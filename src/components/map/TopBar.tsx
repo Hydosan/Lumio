@@ -14,7 +14,12 @@ import {
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CHINA_CITIES, FEATURED_CITIES } from '@/lib/cities';
-import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
+import {
+  PRICE_PRESETS,
+  type DatePreset,
+  type EventTypeFilter,
+  type PricePreset,
+} from '@/lib/events/query';
 import type { CityCountItem, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
@@ -33,11 +38,15 @@ interface TopBarProps {
   onSelectCity: (city: string) => void;
   selectedType: EventTypeFilter;
   onSelectType: (type: EventTypeFilter) => void;
+  selectedPrice: PricePreset;
+  onSelectPrice: (price: PricePreset) => void;
   selectedDate: DatePreset;
   onSelectDate: (date: DatePreset) => void;
   fromDate: string;
   toDate: string;
   onDateRangeChange: (from: string, to: string) => void;
+  eventCountsByDate?: Record<string, number>;
+  surface: 'paper' | 'ink';
   onResetFilters: () => void;
   mapStyle: MapboxStyleKey;
   onSelectMapStyle: (style: MapboxStyleKey) => void;
@@ -68,11 +77,15 @@ export function TopBar({
   onSelectCity,
   selectedType,
   onSelectType,
+  selectedPrice,
+  onSelectPrice,
   selectedDate,
   onSelectDate,
   fromDate,
   toDate,
   onDateRangeChange,
+  eventCountsByDate,
+  surface,
   onResetFilters,
   mapStyle,
   onSelectMapStyle,
@@ -120,6 +133,7 @@ export function TopBar({
   const activeFilterCount =
     (selectedCity !== 'all' ? 1 : 0) +
     (selectedType !== 'all' ? 1 : 0) +
+    (selectedPrice !== 'all' ? 1 : 0) +
     (selectedDate !== 'all' || hasDateRange ? 1 : 0);
 
   useEffect(() => {
@@ -631,6 +645,10 @@ export function TopBar({
                   <CalendarPicker
                     value={fromDate}
                     max={toDate || undefined}
+                    rangeStart={fromDate}
+                    rangeEnd={toDate}
+                    eventCountsByDate={eventCountsByDate}
+                    surfaceOverride={surface}
                     onChange={(next) => onDateRangeChange(next, toDate)}
                     locale={locale}
                     ariaLabel={t.filters.fromLabel}
@@ -643,6 +661,10 @@ export function TopBar({
                   <CalendarPicker
                     value={toDate}
                     min={fromDate || undefined}
+                    rangeStart={fromDate}
+                    rangeEnd={toDate}
+                    eventCountsByDate={eventCountsByDate}
+                    surfaceOverride={surface}
                     onChange={(next) => onDateRangeChange(fromDate, next)}
                     locale={locale}
                     ariaLabel={t.filters.toLabel}
@@ -672,6 +694,40 @@ export function TopBar({
                       type="button"
                       onClick={() => onSelectType(val)}
                       className={`h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase ${
+                        active
+                          ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
+                          : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Price Filter Tabs */}
+            <div>
+              <div className="mb-1.5 text-[10px] font-semibold text-[var(--surface-muted)] uppercase">
+                / {t.filters.priceLabel} /
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {PRICE_PRESETS.map((val) => {
+                  const active = selectedPrice === val;
+                  const label =
+                    val === 'all'
+                      ? t.filters.allPrices
+                      : val === 'free'
+                        ? t.filters.freePrice
+                        : val === '150'
+                          ? t.filters.under150
+                          : t.filters.under300;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => onSelectPrice(val)}
+                      className={`rr-press h-8 cursor-pointer rounded-none border text-[11px] font-semibold uppercase tabular-nums ${
                         active
                           ? 'border-[var(--surface-border)] bg-[var(--surface-invert-bg)] text-[var(--surface-invert-ink)]'
                           : 'border-[var(--surface-border-subtle)] bg-transparent text-[var(--surface-ink)] hover:border-[var(--surface-border)]'

@@ -3,14 +3,17 @@ import { resolveChinaCity } from '@/lib/cities';
 
 export const EVENT_TYPE_FILTERS = ['all', 'livehouse', 'concert', 'festival'] as const;
 export const DATE_PRESETS = ['all', 'tonight', 'weekend', '30d'] as const;
+export const PRICE_PRESETS = ['all', 'free', '150', '300'] as const;
 
 export type EventTypeFilter = (typeof EVENT_TYPE_FILTERS)[number];
 export type DatePreset = (typeof DATE_PRESETS)[number];
+export type PricePreset = (typeof PRICE_PRESETS)[number];
 
 export const eventsQuerySchema = z.object({
   city: z.string().trim().max(40).optional(),
   type: z.enum(EVENT_TYPE_FILTERS).default('all'),
   date: z.enum(DATE_PRESETS).default('all'),
+  price: z.enum(PRICE_PRESETS).default('all'),
   from: z.string().trim().optional(),
   to: z.string().trim().optional(),
   q: z.string().trim().max(120).optional(),
@@ -95,13 +98,13 @@ function addDaysCst(
  */
 export function computeCstDateWindow(
   preset: DatePreset,
-  now: Date = new Date(),
+  now?: Date,
 ): { from: Date | null; to: Date | null } {
   if (preset === 'all') {
     return { from: null, to: null };
   }
 
-  const cst = getCstCalendarParts(now);
+  const cst = getCstCalendarParts(now ?? new Date());
 
   if (preset === 'tonight') {
     const endTomorrow = addDaysCst(cst, 1);

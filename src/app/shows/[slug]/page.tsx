@@ -67,6 +67,10 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
     venueName: show.venueName,
     cityZh: show.cityZh,
     address: show.address,
+    artists: show.artists,
+    priceMin: show.priceMin,
+    priceMax: show.priceMax,
+    ticketUrl: show.ticketUrl,
   };
 
   return (

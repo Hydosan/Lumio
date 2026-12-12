@@ -4,6 +4,16 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Locale } from '@/lib/i18n';
+import {
+  MONTHS_EN,
+  buildCalendarCells,
+  formatCalendarDisplay,
+  isDateInRange,
+  pad,
+  parseDateKey,
+  parseTimeParts,
+  todayKeyCst,
+} from './calendar-utils';
 
 interface CalendarPickerProps {
   /** `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` when `withTime` is enabled. */
@@ -15,56 +25,24 @@ interface CalendarPickerProps {
   min?: string;
   /** Inclusive upper bound as `YYYY-MM-DD`. */
   max?: string;
+  /** Optional range highlight endpoints (`YYYY-MM-DD`). */
+  rangeStart?: string;
+  rangeEnd?: string;
+  /** Counts keyed by `YYYY-MM-DD` (CST) to render crimson show-indicator dots. */
+  eventCountsByDate?: Record<string, number>;
+  /** Reactive surface override so theme toggles apply immediately while open. */
+  surfaceOverride?: 'paper' | 'ink';
   withTime?: boolean;
   placeholder?: string;
   variant?: 'strong' | 'subtle';
 }
 
 const POPOVER_WIDTH = 288;
-const DEFAULT_TIME = '20:00';
 const MINUTE_STEPS = [0, 15, 30, 45];
 const WEEKDAYS: Record<Locale, string[]> = {
   zh: ['一', '二', '三', '四', '五', '六', '日'],
   en: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'],
 };
-const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function toDateKey(y: number, m: number, d: number): string {
-  return `${y}-${pad(m + 1)}-${pad(d)}`;
-}
-
-function parseDateKey(key: string): { y: number; m: number; d: number } | null {
-  const match = key.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!match) return null;
-  return { y: Number(match[1]), m: Number(match[2]) - 1, d: Number(match[3]) };
-}
-
-/** Today's calendar date in China Standard Time, matching the rest of the site. */
-function todayKeyCst(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function formatDisplay(value: string, locale: Locale, withTime: boolean): string {
-  const [datePart, timePart] = value.split('T');
-  const parsed = parseDateKey(datePart ?? '');
-  if (!parsed) return '';
-  const base =
-    locale === 'zh'
-      ? `${parsed.y}年${parsed.m + 1}月${parsed.d}日`
-      : `${pad(parsed.d)} ${MONTHS_EN[parsed.m]} ${parsed.y}`;
-  return withTime ? `${base} ${timePart ?? DEFAULT_TIME}` : base;
-}
 
 /**
  * Razor-sharp Rebellion-styled calendar (and optional time) picker that replaces
@@ -77,6 +55,10 @@ export function CalendarPicker({
   ariaLabel,
   min,
   max,
+  rangeStart,
+  rangeEnd,
+  eventCountsByDate,
+  surfaceOverride,
   withTime = false,
   placeholder,
   variant = 'strong',
@@ -94,9 +76,7 @@ export function CalendarPicker({
 
   const [datePart = '', timePart = ''] = value.split('T');
   const selectedKey = parseDateKey(datePart) ? datePart.slice(0, 10) : '';
-  const [selectedHour, selectedMinute] = (timePart || DEFAULT_TIME)
-    .split(':')
-    .map((part) => Number(part));
+  const { hour: selectedHour, minute: selectedMinute } = parseTimeParts(timePart);
   const todayKey = todayKeyCst();
 
   useEffect(() => {
@@ -109,7 +89,6 @@ export function CalendarPicker({
     }
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        // Close only the calendar, not the dialog or popover that hosts it.
         e.stopPropagation();
         setOpen(false);
       }
@@ -163,7 +142,7 @@ export function CalendarPicker({
   function selectDay(key: string) {
     if (isDisabled(key)) return;
     if (withTime) {
-      onChange(`${key}T${timePart || DEFAULT_TIME}`);
+      onChange(`${key}T${pad(selectedHour)}:${pad(selectedMinute)}`);
     } else {
       onChange(key);
       setOpen(false);
@@ -182,17 +161,8 @@ export function CalendarPicker({
     });
   }
 
-  const cells = Array.from({ length: 42 }, (_, i) => {
-    const firstOffset = (new Date(Date.UTC(view.y, view.m, 1)).getUTCDay() + 6) % 7;
-    const date = new Date(Date.UTC(view.y, view.m, i - firstOffset + 1));
-    return {
-      key: toDateKey(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-      day: date.getUTCDate(),
-      inMonth: date.getUTCMonth() === view.m,
-    };
-  });
-
-  const display = formatDisplay(value, locale, withTime);
+  const cells = buildCalendarCells(view.y, view.m);
+  const display = formatCalendarDisplay(value, locale, withTime);
   const fallbackPlaceholder =
     placeholder ??
     (withTime
@@ -203,7 +173,9 @@ export function CalendarPicker({
         ? '选择日期'
         : 'SELECT DATE');
 
-  const monthLabel = locale === 'zh' ? `${view.y}年${view.m + 1}月` : `${MONTHS_EN[view.m]} ${view.y}`;
+  const monthLabel =
+    locale === 'zh' ? `${view.y}年${view.m + 1}月` : `${MONTHS_EN[view.m]} ${view.y}`;
+  const activeSurface = surfaceOverride ?? surface;
 
   return (
     <>
@@ -231,7 +203,7 @@ export function CalendarPicker({
           <div
             ref={popoverRef}
             data-calendar-popover
-            data-surface={surface}
+            data-surface={activeSurface}
             role="dialog"
             aria-label={ariaLabel}
             style={{ top: position.top, left: position.left, width: POPOVER_WIDTH }}
@@ -274,29 +246,40 @@ export function CalendarPicker({
 
             {/* Day grid */}
             <div className="mt-1 grid grid-cols-7 gap-px">
-              {cells.map((cell) => {
+              {cells.map((cell, idx) => {
+                if (!cell) {
+                  return <div key={`empty-${idx}`} className="h-8 w-full" aria-hidden="true" />;
+                }
                 const selected = cell.key === selectedKey;
                 const isToday = cell.key === todayKey;
                 const disabled = isDisabled(cell.key);
+                const inRange = !selected && isDateInRange(cell.key, rangeStart, rangeEnd);
+                const showCount = eventCountsByDate?.[cell.key] ?? 0;
                 return (
                   <button
                     key={cell.key}
                     type="button"
                     disabled={disabled}
                     aria-pressed={selected}
-                    aria-label={cell.key}
+                    aria-label={showCount > 0 ? `${cell.key} (${showCount})` : cell.key}
                     onClick={() => selectDay(cell.key)}
-                    className={`h-8 w-full rounded-none text-[11px] tabular-nums ${
+                    className={`relative flex h-8 w-full flex-col items-center justify-center rounded-none text-[11px] tabular-nums ${
                       selected
                         ? 'cursor-pointer bg-[var(--surface-invert-bg)] font-semibold text-[var(--surface-invert-ink)]'
                         : disabled
                           ? 'cursor-not-allowed opacity-25'
-                          : 'cursor-pointer hover:bg-[var(--surface-muted-fill)]'
-                    } ${!cell.inMonth && !selected ? 'opacity-40' : ''} ${
-                      isToday && !selected ? 'ring-1 ring-[#E51919] ring-inset' : ''
-                    }`}
+                          : inRange
+                            ? 'cursor-pointer bg-[var(--surface-muted-fill)] font-semibold hover:bg-[var(--surface-border-subtle)]'
+                            : 'cursor-pointer hover:bg-[var(--surface-muted-fill)]'
+                    } ${isToday && !selected ? 'ring-1 ring-[#E51919] ring-inset' : ''}`}
                   >
-                    {cell.day}
+                    <span>{cell.day}</span>
+                    {showCount > 0 && !disabled && (
+                      <span
+                        className="mt-0.5 h-[3px] w-[3px] bg-[#E51919]"
+                        aria-hidden="true"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -313,7 +296,7 @@ export function CalendarPicker({
                     <button
                       key={hour}
                       type="button"
-                      onClick={() => selectTime(hour, selectedMinute || 0)}
+                      onClick={() => selectTime(hour, selectedMinute)}
                       aria-pressed={selectedHour === hour}
                       className={`h-6 cursor-pointer rounded-none border text-[10px] tabular-nums ${
                         selectedHour === hour
@@ -330,7 +313,7 @@ export function CalendarPicker({
                     <button
                       key={minute}
                       type="button"
-                      onClick={() => selectTime(selectedHour ?? 20, minute)}
+                      onClick={() => selectTime(selectedHour, minute)}
                       aria-pressed={selectedMinute === minute}
                       className={`h-6 cursor-pointer rounded-none border text-[10px] tabular-nums ${
                         selectedMinute === minute

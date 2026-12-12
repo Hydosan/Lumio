@@ -2,20 +2,13 @@
 
 import { CalendarPlus, Heart, Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { buildShowIcs } from '@/lib/calendar';
+import { downloadEventIcs, type IcsEvent } from '@/lib/events/ics';
 import { useSavedShows } from '@/lib/client/saved-shows';
 import { haptic } from '@/lib/client/haptics';
 import { getMessages, type Locale } from '@/lib/i18n';
 
-export interface ShowActionTarget {
-  slug: string;
-  title: string;
-  startTime: string;
-  endTime: string | null;
-  venueName: string;
-  cityZh: string;
-  address: string | null;
-}
+/** Any show with the fields a calendar entry needs (lists pass the whole show). */
+export type ShowActionTarget = IcsEvent;
 
 function showUrl(slug: string, locale: Locale): string {
   const base = typeof window !== 'undefined' ? window.location.origin : '';
@@ -65,17 +58,9 @@ export function ShowActions({
   }
 
   function addToCalendar() {
-    const ics = buildShowIcs({ ...show, url: showUrl(show.slug, locale) });
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const href = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = `${show.slug}.ics`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 4000);
+    downloadEventIcs(show, { pageUrl: showUrl(show.slug, locale) });
   }
+
 
   const btn = `rr-press inline-flex cursor-pointer items-center justify-center gap-1.5 border font-medium transition-colors ${
     compact ? 'h-8 px-2 text-[13px]' : 'h-10 px-3 text-[14px]'

@@ -24,6 +24,22 @@ const LOADING_ICON_ID = 'lumio-pin-loading';
 const SELECTED_ICON_ID = 'lumio-selected-mark';
 const DEFAULT_ICON_ID = 'lumio-pin-default';
 
+export interface MapViewportBounds {
+  minLng: number;
+  minLat: number;
+  maxLng: number;
+  maxLat: number;
+  centerLng: number;
+  centerLat: number;
+}
+
+/** WGS-84 browser geolocation point triggered by the LOCATE ME action. */
+export interface LocateTarget {
+  lng: number;
+  lat: number;
+  ts: number;
+}
+
 interface MapboxCanvasProps {
   events: EventListItem[];
   selectedCity: string;
@@ -33,6 +49,12 @@ interface MapboxCanvasProps {
   previewEventId?: string | null;
   mapStyle: MapboxStyleKey;
   onSelectEvent: (event: EventListItem) => void;
+  /** Called after each move with the visible area, for the "in view" list. */
+  onBoundsChange?: (bounds: MapViewportBounds) => void;
+  /** Browser location to fly to (locate me). */
+  locateTarget?: LocateTarget | null;
+  /** An artist's tour stops in date order, drawn as a numbered route. */
+  tourRouteEvents?: EventListItem[];
   locale: Locale;
   t: Messages;
 }
@@ -600,6 +622,108 @@ function ensureVenueLayers(
   }
 }
 
+function buildTourRouteGeoJson(tourEvents: EventListItem[]) {
+  if (tourEvents.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const coords = tourEvents.map((ev) => {
+    const wgs = gcj02ToWgs84(ev.lng, ev.lat);
+    return [wgs.lng, wgs.lat] as [number, number];
+  });
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: coords },
+        properties: { kind: 'line' },
+      },
+      ...tourEvents.map((ev, index) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: coords[index] },
+        properties: {
+          kind: 'stop',
+          stopNumber: String(index + 1),
+          slug: ev.slug,
+        },
+      })),
+    ],
+  };
+}
+
+function ensureTourRouteLayers(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  map: any,
+  tourRouteEvents: EventListItem[],
+) {
+  if (!map) return;
+  const data = buildTourRouteGeoJson(tourRouteEvents);
+  const existing = map.getSource('rapmap-tour-route');
+  if (existing) {
+    existing.setData(data);
+  } else {
+    map.addSource('rapmap-tour-route', {
+      type: 'geojson',
+      data,
+    });
+  }
+
+  const beforeClusters = map.getLayer('rapmap-clusters') ? 'rapmap-clusters' : undefined;
+  if (!map.getLayer('rapmap-tour-line')) {
+    map.addLayer(
+      {
+        id: 'rapmap-tour-line',
+        type: 'line',
+        source: 'rapmap-tour-route',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        paint: {
+          'line-color': '#E51919',
+          'line-width': 2.25,
+          'line-dasharray': [2, 2],
+          'line-opacity': 0.85,
+        },
+      },
+      beforeClusters,
+    );
+  }
+
+  if (!map.getLayer('rapmap-tour-stop-bg')) {
+    map.addLayer({
+      id: 'rapmap-tour-stop-bg',
+      type: 'circle',
+      source: 'rapmap-tour-route',
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-color': '#E51919',
+        'circle-radius': 9,
+        'circle-stroke-color': '#EFEFEF',
+        'circle-stroke-width': 1.5,
+        'circle-translate': [14, -18],
+      },
+    });
+  }
+
+  if (!map.getLayer('rapmap-tour-stop-label')) {
+    map.addLayer({
+      id: 'rapmap-tour-stop-label',
+      type: 'symbol',
+      source: 'rapmap-tour-route',
+      filter: ['==', ['geometry-type'], 'Point'],
+      layout: {
+        'text-field': ['get', 'stopNumber'],
+        'text-size': 10,
+        'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': '#EFEFEF',
+        'text-translate': [14, -18],
+      },
+    });
+  }
+}
+
 function runSpriteQueue(
   runtime: SpriteRuntime,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -756,6 +880,8 @@ function useMapboxToken(): { token: string; resolved: boolean } {
   return { token: runtime ?? '', resolved: runtime !== null };
 }
 
+const EMPTY_EVENTS: EventListItem[] = [];
+
 export function MapboxCanvas({
   events,
   selectedCity,
@@ -764,6 +890,9 @@ export function MapboxCanvas({
   previewEventId = null,
   mapStyle,
   onSelectEvent,
+  onBoundsChange,
+  locateTarget = null,
+  tourRouteEvents = EMPTY_EVENTS,
   locale,
   t,
 }: MapboxCanvasProps) {
@@ -814,6 +943,12 @@ export function MapboxCanvas({
   const pinGroupByKeyRef = useRef(pinGroupByKey);
   const activeKeyRef = useRef(activeKey);
   const onSelectEventRef = useRef(onSelectEvent);
+  const onBoundsChangeRef = useRef(onBoundsChange);
+  const tourRouteRef = useRef(tourRouteEvents);
+  useEffect(() => {
+    onBoundsChangeRef.current = onBoundsChange;
+    tourRouteRef.current = tourRouteEvents;
+  }, [onBoundsChange, tourRouteEvents]);
 
   useEffect(() => {
     pinGroupsRef.current = pinGroups;
@@ -868,14 +1003,32 @@ export function MapboxCanvas({
         if (desktop) map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
         map.addControl(new mapboxgl.AttributionControl({ compact: !desktop }), 'bottom-left');
 
+        const emitBounds = () => {
+          const cb = onBoundsChangeRef.current;
+          if (!cb || cancelled) return;
+          const b = map.getBounds();
+          const c = map.getCenter();
+          if (!b || !c) return;
+          cb({
+            minLng: b.getWest(),
+            minLat: b.getSouth(),
+            maxLng: b.getEast(),
+            maxLat: b.getNorth(),
+            centerLng: c.lng,
+            centerLat: c.lat,
+          });
+        };
+
         map.on('load', () => {
           if (cancelled) return;
           reportMapLoad();
           styleBasemap(map, activeStyleRef.current, localeRef.current);
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
+          ensureTourRouteLayers(map, tourRouteRef.current);
           setMapReady(true);
           setMapError(null);
+          emitBounds();
           loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
           prewarmTopVenueSprites(runtime, map, pinGroupsRef);
         });
@@ -885,6 +1038,7 @@ export function MapboxCanvas({
           styleBasemap(map, activeStyleRef.current, localeRef.current);
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
+          ensureTourRouteLayers(map, tourRouteRef.current);
           loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
           prewarmTopVenueSprites(runtime, map, pinGroupsRef);
         });
@@ -894,7 +1048,9 @@ export function MapboxCanvas({
         });
 
         map.on('moveend', () => {
-          if (!cancelled) loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
+          if (cancelled) return;
+          emitBounds();
+          loadVisiblePosterSprites(runtime, map, pinGroupsRef, pinGroupByKeyRef);
         });
 
         map.on('idle', () => {
@@ -1072,6 +1228,22 @@ export function MapboxCanvas({
     prewarmTopVenueSprites(runtime, map, pinGroupsRef);
   }, [mapReady, pinGroups]);
 
+  // Tour route (searching an artist on tour)
+  useEffect(() => {
+    const map = spriteRuntimeRef.current.map;
+    if (!mapReady || !map) return;
+    ensureTourRouteLayers(map, tourRouteEvents);
+  }, [mapReady, tourRouteEvents]);
+
+  // Locate me: fly to the browser's position
+  useEffect(() => {
+    const map = spriteRuntimeRef.current.map;
+    if (!mapReady || !map || !locateTarget) return;
+    const opts = { center: [locateTarget.lng, locateTarget.lat] as [number, number], zoom: 11.2, pitch: 0, bearing: 0 };
+    if (prefersReducedMotion()) map.jumpTo(opts);
+    else map.flyTo({ ...opts, duration: 1200, essential: true });
+  }, [mapReady, locateTarget]);
+
   // Update active poster scale without altering Mapbox top-level zoom interpolation
   useEffect(() => {
     const map = spriteRuntimeRef.current.map;
@@ -1128,6 +1300,22 @@ export function MapboxCanvas({
     }
     setSelected(null);
 
+    // An artist's tour: frame all the stops
+    if (tourRouteEvents.length >= 2) {
+      const pts = tourRouteEvents.map((ev) => gcj02ToWgs84(ev.lng, ev.lat));
+      const lngs = pts.map((p) => p.lng);
+      const lats = pts.map((p) => p.lat);
+      const small = map.getContainer().clientWidth < 640;
+      map.fitBounds(
+        [
+          [Math.min(...lngs), Math.min(...lats)],
+          [Math.max(...lngs), Math.max(...lats)],
+        ],
+        { padding: small ? 48 : 80, maxZoom: 10.5, duration: reduce ? 0 : 1400 },
+      );
+      return;
+    }
+
     // Phones: glide along with the card strip
     if (previewEventId) {
       const target = events.find((e) => e.id === previewEventId);
@@ -1174,7 +1362,7 @@ export function MapboxCanvas({
       }
     }
     move({ center: [112, 31.5], zoom: 4.1, pitch: 0, bearing: 0 }, 1800);
-  }, [mapReady, selectedCity, selectedEventSlug, previewEventId, events, pinGroups]);
+  }, [mapReady, selectedCity, selectedEventSlug, previewEventId, events, pinGroups, tourRouteEvents]);
 
   // Tonight's venues flicker now and then like a neon sign: a few quick
   // on/off beats every few seconds. The map only redraws during the beats.

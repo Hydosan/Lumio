@@ -91,8 +91,7 @@ export function ShowFilters({
   const prices: Array<[PriceFilter, string]> = [
     ['all', t.pages.anyPrice],
     ['free', t.pages.priceFree],
-    ['100', t.pages.priceUnder.replace('{n}', '100')],
-    ['200', t.pages.priceUnder.replace('{n}', '200')],
+    ['150', t.pages.priceUnder.replace('{n}', '150')],
     ['300', t.pages.priceUnder.replace('{n}', '300')],
   ];
 

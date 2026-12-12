@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { events } from '@/db/schema';
-import { computeCstDateWindow, type DatePreset, type EventTypeFilter } from './query';
+import { computeCstDateWindow, PRICE_PRESETS, type DatePreset, type EventTypeFilter, type PricePreset } from './query';
 import type { CityCountItem, EventListItem } from './types';
 
 export function toEventListItem(row: typeof events.$inferSelect): EventListItem {
@@ -49,8 +49,9 @@ export async function listUpcomingShows(options: { cityZh?: string; limit?: numb
   return rows.map(toEventListItem);
 }
 
-export const PRICE_FILTERS = ['all', 'free', '100', '200', '300'] as const;
-export type PriceFilter = (typeof PRICE_FILTERS)[number];
+/** Same price steps as the map's filter. */
+export const PRICE_FILTERS = PRICE_PRESETS;
+export type PriceFilter = PricePreset;
 
 export interface ShowFilters {
   cityZh?: string | null;

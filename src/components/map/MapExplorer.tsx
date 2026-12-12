@@ -1,21 +1,31 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DATE_PRESETS,
   EVENT_TYPE_FILTERS,
+  PRICE_PRESETS,
   type DatePreset,
   type EventTypeFilter,
+  type PricePreset,
 } from '@/lib/events/query';
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
+import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
+import { formatCstDateKey } from '@/lib/events/date-key';
+import { haversineMeters } from '@/lib/geo/distance';
 import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
 import type { EntryAction, EntryShow } from '../landing/EntrySequence';
 import { formatEditorialDate } from './formatters';
-import { MapboxCanvas, type MapboxStyleKey } from './MapboxCanvas';
+import {
+  MapboxCanvas,
+  type LocateTarget,
+  type MapboxStyleKey,
+  type MapViewportBounds,
+} from './MapboxCanvas';
 import { TopBar } from './TopBar';
-import { ShowRail } from './ShowRail';
+import { ShowRail, type RosterTab } from './ShowRail';
 
 function parseDatePreset(raw: string | null): DatePreset {
   return DATE_PRESETS.includes(raw as DatePreset) ? (raw as DatePreset) : 'all';
@@ -24,6 +34,13 @@ function parseDatePreset(raw: string | null): DatePreset {
 function parseTypeFilter(raw: string | null): EventTypeFilter {
   return EVENT_TYPE_FILTERS.includes(raw as EventTypeFilter) ? (raw as EventTypeFilter) : 'all';
 }
+
+function parsePriceFilter(raw: string | null): PricePreset {
+  return PRICE_PRESETS.includes(raw as PricePreset) ? (raw as PricePreset) : 'all';
+}
+
+/** Query key of the unfiltered catalog, which the server preloads. */
+const INITIAL_QUERY_KEY = 'all|all|all|all|||';
 
 const ENTRY_SEEN_KEY = 'lumio:entry-seen';
 
@@ -35,7 +52,7 @@ const EntrySequence = lazy(() => loadEntrySequence().then((m) => ({ default: m.E
 if (typeof document !== 'undefined' && !document.documentElement.hasAttribute('data-lumio-seen')) {
   void loadEntrySequence();
 }
-const DEEP_LINK_PARAMS = ['event', 'q', 'city', 'type', 'date', 'from', 'to'];
+const DEEP_LINK_PARAMS = ['event', 'q', 'city', 'type', 'price', 'date', 'from', 'to'];
 
 /** Reads the "entry seen" flag without a hydration mismatch (server: unknown). */
 function useEntrySeen(): 'unknown' | 'seen' | 'unseen' {
@@ -55,7 +72,12 @@ function useEntrySeen(): 'unknown' | 'seen' | 'unseen' {
   );
 }
 
-export function MapExplorer() {
+interface MapExplorerProps {
+  /** Unfiltered shows read on the server, so the first paint has pins and cards. */
+  initialData?: EventsApiResponse;
+}
+
+export function MapExplorer({ initialData }: MapExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -65,6 +87,7 @@ export function MapExplorer() {
 
   const selectedCity = searchParams.get('city') ?? 'all';
   const selectedType = parseTypeFilter(searchParams.get('type'));
+  const selectedPrice = parsePriceFilter(searchParams.get('price'));
   const selectedDate = parseDatePreset(searchParams.get('date'));
   const fromDate = searchParams.get('from') ?? '';
   const toDate = searchParams.get('to') ?? '';
@@ -78,14 +101,21 @@ export function MapExplorer() {
     [urlQuery],
   );
 
-  const queryKey = `${selectedCity}|${selectedType}|${selectedDate}|${fromDate}|${toDate}|${urlQuery}`;
-  const [events, setEvents] = useState<EventListItem[]>([]);
-  const [catalogEvents, setCatalogEvents] = useState<EventListItem[]>([]);
-  const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(null);
+  const queryKey = `${selectedCity}|${selectedType}|${selectedPrice}|${selectedDate}|${fromDate}|${toDate}|${urlQuery}`;
+  const [events, setEvents] = useState<EventListItem[]>(() => initialData?.events ?? []);
+  const [catalogEvents, setCatalogEvents] = useState<EventListItem[]>(() => initialData?.events ?? []);
+  const [loadedQueryKey, setLoadedQueryKey] = useState<string | null>(() =>
+    initialData ? INITIAL_QUERY_KEY : null,
+  );
+  const hasHydratedInitialRef = useRef(Boolean(initialData));
   const loading = loadedQueryKey !== queryKey;
-  const [dbConfigured, setDbConfigured] = useState(true);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [cityCounts, setCityCounts] = useState<CityCountItem[]>([]);
+  const [dbConfigured, setDbConfigured] = useState(() => initialData?.meta?.dbConfigured ?? true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(() => initialData?.meta?.lastSyncedAt ?? null);
+  const [cityCounts, setCityCounts] = useState<CityCountItem[]>(() => initialData?.meta?.cityCounts ?? []);
+  const [rosterTab, setRosterTab] = useState<RosterTab>('all');
+  const [mapBounds, setMapBounds] = useState<MapViewportBounds | null>(null);
+  const [locateTarget, setLocateTarget] = useState<LocateTarget | null>(null);
+  const [locating, setLocating] = useState(false);
   const [hoveredEventId, setHoveredEventId] = useState<string | null>(null);
   const [previewEventId, setPreviewEventId] = useState<string | null>(null);
   const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
@@ -135,13 +165,20 @@ export function MapExplorer() {
     return () => clearTimeout(timer);
   }, [searchInput, urlQuery, updateParams]);
 
-  // Fetch filtered events whenever query params change
+  // Fetch filtered events whenever query params change (the unfiltered
+  // catalog arrives with the page, so the first run skips it)
   useEffect(() => {
+    if (hasHydratedInitialRef.current && queryKey === INITIAL_QUERY_KEY) {
+      hasHydratedInitialRef.current = false;
+      return;
+    }
+    hasHydratedInitialRef.current = false;
     const controller = new AbortController();
 
     const apiParams = new URLSearchParams();
     if (selectedCity !== 'all') apiParams.set('city', selectedCity);
     if (selectedType !== 'all') apiParams.set('type', selectedType);
+    if (selectedPrice !== 'all') apiParams.set('price', selectedPrice);
     if (fromDate || toDate) {
       if (fromDate) apiParams.set('from', fromDate);
       if (toDate) apiParams.set('to', toDate);
@@ -157,14 +194,7 @@ export function MapExplorer() {
         const data = (await res.json()) as EventsApiResponse;
         if (controller.signal.aborted) return;
         setEvents(data.events ?? []);
-        if (
-          selectedCity === 'all' &&
-          selectedType === 'all' &&
-          selectedDate === 'all' &&
-          !fromDate &&
-          !toDate &&
-          !urlQuery
-        ) {
+        if (queryKey === INITIAL_QUERY_KEY) {
           setCatalogEvents(data.events ?? []);
         }
         setDbConfigured(data.meta?.dbConfigured ?? res.status !== 503);
@@ -184,7 +214,7 @@ export function MapExplorer() {
       });
 
     return () => controller.abort();
-  }, [queryKey, selectedCity, selectedType, selectedDate, fromDate, toDate, urlQuery]);
+  }, [queryKey, selectedCity, selectedType, selectedPrice, selectedDate, fromDate, toDate, urlQuery]);
 
   // Escape key hierarchy: popovers -> detail view
   useEffect(() => {
@@ -201,9 +231,66 @@ export function MapExplorer() {
   }, [openPopover, selectedEventSlug, updateParams]);
 
   const selectedEvent = useMemo(
-    () => events.find((e) => e.slug === selectedEventSlug) ?? null,
-    [events, selectedEventSlug],
+    () =>
+      events.find((e) => e.slug === selectedEventSlug) ??
+      catalogEvents.find((e) => e.slug === selectedEventSlug) ??
+      null,
+    [events, catalogEvents, selectedEventSlug],
   );
+
+  // Dots under calendar days that have shows
+  const eventCountsByDate = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const ev of catalogEvents.length > 0 ? catalogEvents : events) {
+      const key = formatCstDateKey(new Date(ev.startTime));
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }, [catalogEvents, events]);
+
+  // "In view": shows inside the map frame, nearest the centre first
+  const inViewEvents = useMemo(() => {
+    if (!mapBounds) return events;
+    const inside: Array<{ item: EventListItem; distanceMeters: number }> = [];
+    for (const ev of events) {
+      const wgs = gcj02ToWgs84(ev.lng, ev.lat);
+      if (
+        wgs.lng >= mapBounds.minLng &&
+        wgs.lng <= mapBounds.maxLng &&
+        wgs.lat >= mapBounds.minLat &&
+        wgs.lat <= mapBounds.maxLat
+      ) {
+        inside.push({
+          item: ev,
+          distanceMeters: haversineMeters(wgs.lng, wgs.lat, mapBounds.centerLng, mapBounds.centerLat),
+        });
+      }
+    }
+    inside.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    return inside.map((entry) => entry.item);
+  }, [events, mapBounds]);
+
+  // Searching an artist on tour draws their stops in date order
+  const tourRouteEvents = useMemo(() => {
+    if (urlQuery.trim().length < 2 || events.length < 2 || events.length > 24) return [];
+    const distinctCoords = new Set(events.map((e) => `${e.lng.toFixed(4)},${e.lat.toFixed(4)}`));
+    if (distinctCoords.size < 2) return [];
+    return [...events].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [events, urlQuery]);
+
+  const handleLocateMe = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocateTarget({ lng: pos.coords.longitude, lat: pos.coords.latitude, ts: Date.now() });
+        setRosterTab('in_view');
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+    );
+  }, []);
 
   const entryPosters = useMemo(() => {
     const urls = new Set<string>();
@@ -275,6 +362,7 @@ export function MapExplorer() {
     updateParams({
       city: null,
       type: null,
+      price: null,
       date: null,
       from: null,
       to: null,
@@ -318,6 +406,9 @@ export function MapExplorer() {
               setOpenPopover(null);
               updateParams({ event: ev.slug });
             }}
+            onBoundsChange={setMapBounds}
+            locateTarget={locateTarget}
+            tourRouteEvents={tourRouteEvents}
             locale={locale}
             t={t}
           />
@@ -334,6 +425,8 @@ export function MapExplorer() {
           onSelectCity={(city) => updateParams({ city, event: null })}
           selectedType={selectedType}
           onSelectType={(type) => updateParams({ type, event: null })}
+          selectedPrice={selectedPrice}
+          onSelectPrice={(price) => updateParams({ price, event: null })}
           selectedDate={selectedDate}
           onSelectDate={(date) =>
             updateParams({ date, from: null, to: null, event: null })
@@ -348,6 +441,8 @@ export function MapExplorer() {
               event: null,
             })
           }
+          eventCountsByDate={eventCountsByDate}
+          surface={surface}
           onResetFilters={resetAllFilters}
           mapStyle={mapStyle}
           onSelectMapStyle={setMapStyle}
@@ -374,12 +469,21 @@ export function MapExplorer() {
           selectedEvent={selectedEvent}
           selectedCity={selectedCity}
           selectedType={selectedType}
+          selectedPrice={selectedPrice}
           selectedDate={selectedDate}
           fromDate={fromDate}
           toDate={toDate}
           searchQuery={urlQuery}
+          rosterTab={rosterTab}
+          onSelectRosterTab={setRosterTab}
+          inViewEvents={inViewEvents}
+          catalogEvents={catalogEvents}
+          onLocateMe={handleLocateMe}
+          locating={locating}
+          tourRouteActive={tourRouteEvents.length >= 2}
           onClearCity={() => updateParams({ city: null, event: null })}
           onClearType={() => updateParams({ type: null, event: null })}
+          onClearPrice={() => updateParams({ price: null, event: null })}
           onClearDate={() => updateParams({ date: null, from: null, to: null, event: null })}
           onClearSearch={() => {
             setSearchDraft(null);

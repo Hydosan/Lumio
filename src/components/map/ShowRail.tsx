@@ -1,11 +1,11 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Heart, Navigation, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, LocateFixed, Navigation, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { citySlug, getCityDisplayName } from '@/lib/cities';
 import { groupShowsByDay, type ShowGroupKey } from '@/lib/events/groups';
-import type { DatePreset, EventTypeFilter } from '@/lib/events/query';
+import type { DatePreset, EventTypeFilter, PricePreset } from '@/lib/events/query';
 import type { EventType } from '@/db/schema';
 import type { EventDetailResponse, EventListItem } from '@/lib/events/types';
 import type { Locale, Messages } from '@/lib/i18n';
@@ -27,6 +27,9 @@ import { startPosterTransition } from '@/lib/client/view-transition';
 import { useSavedShows } from '@/lib/client/saved-shows';
 import { haptic } from '@/lib/client/haptics';
 
+/** List tabs: every show, those inside the map frame, or the ones marked 想去. */
+export type RosterTab = 'all' | 'in_view' | 'saved';
+
 interface ShowRailProps {
   events: EventListItem[];
   loading: boolean;
@@ -34,12 +37,23 @@ interface ShowRailProps {
   selectedEvent: EventListItem | null;
   selectedCity: string;
   selectedType: EventTypeFilter;
+  selectedPrice?: PricePreset;
   selectedDate: DatePreset;
   fromDate: string;
   toDate: string;
   searchQuery: string;
+  rosterTab?: RosterTab;
+  onSelectRosterTab?: (tab: RosterTab) => void;
+  /** Shows inside the map frame, nearest the centre first. */
+  inViewEvents?: EventListItem[];
+  /** The unfiltered catalog, so saved shows outside the current filter still list. */
+  catalogEvents?: EventListItem[];
+  onLocateMe?: () => void;
+  locating?: boolean;
+  tourRouteActive?: boolean;
   onClearCity: () => void;
   onClearType: () => void;
+  onClearPrice?: () => void;
   onClearDate: () => void;
   onClearSearch: () => void;
   onSelectEvent: (event: EventListItem) => void;
@@ -236,12 +250,21 @@ export function ShowRail({
   selectedEvent,
   selectedCity,
   selectedType,
+  selectedPrice = 'all',
   selectedDate,
   fromDate,
   toDate,
   searchQuery,
+  rosterTab = 'all',
+  onSelectRosterTab,
+  inViewEvents,
+  catalogEvents,
+  onLocateMe,
+  locating = false,
+  tourRouteActive = false,
   onClearCity,
   onClearType,
+  onClearPrice,
   onClearDate,
   onClearSearch,
   onSelectEvent,
@@ -256,12 +279,20 @@ export function ShowRail({
   const { vh, safeTop } = useViewport();
   const [now] = useState(() => new Date());
   const { saved, isSaved } = useSavedShows();
-  const [savedOnlyPref, setSavedOnly] = useState(false);
-  const savedOnly = savedOnlyPref && saved.length > 0;
-  const listEvents = useMemo(
-    () => (savedOnly ? events.filter((ev) => saved.includes(ev.slug)) : events),
-    [events, saved, savedOnly],
-  );
+  const savedEvents = useMemo(() => {
+    const bySlug = new Map<string, EventListItem>();
+    for (const ev of [...events, ...(catalogEvents ?? [])]) {
+      if (!bySlug.has(ev.slug) && saved.includes(ev.slug)) bySlug.set(ev.slug, ev);
+    }
+    return [...bySlug.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [events, catalogEvents, saved]);
+  const listEvents =
+    rosterTab === 'saved' ? savedEvents : rosterTab === 'in_view' ? (inViewEvents ?? events) : events;
+  const tabCounts: Record<RosterTab, number> = {
+    all: events.length,
+    in_view: (inViewEvents ?? events).length,
+    saved: savedEvents.length,
+  };
   const [batchState, setBatchState] = useState({ count: INITIAL_BATCH, total: listEvents.length });
   const [relatedState, setRelatedState] = useState<{ slug: string; items: EventListItem[] }>({
     slug: '',
@@ -572,6 +603,14 @@ export function ShowRail({
   if (selectedType !== 'all') {
     activeChips.push({ key: 'type', label: t.filters[selectedType], onClear: onClearType });
   }
+  if (selectedPrice !== 'all' && onClearPrice) {
+    const priceLabels: Record<Exclude<PricePreset, 'all'>, string> = {
+      free: t.filters.freePrice,
+      '150': t.filters.under150,
+      '300': t.filters.under300,
+    };
+    activeChips.push({ key: 'price', label: priceLabels[selectedPrice], onClear: onClearPrice });
+  }
   if (searchQuery.trim()) {
     activeChips.push({ key: 'q', label: `“${searchQuery.trim()}”`, onClear: onClearSearch });
   }
@@ -715,15 +754,7 @@ export function ShowRail({
                 </div>
 
                 <ShowActions
-                  show={{
-                    slug: ev.slug,
-                    title: ev.title,
-                    startTime: ev.startTime,
-                    endTime: ev.endTime ?? null,
-                    venueName: ev.venueName,
-                    cityZh: ev.cityZh,
-                    address: ev.address ?? null,
-                  }}
+                  show={ev}
                   locale={locale}
                   compact
                   className="mt-4"
@@ -846,7 +877,9 @@ export function ShowRail({
   const emptyState = !dbConfigured
     ? { title: t.list.emptyDbTitle, body: t.list.emptyDbBody }
     : listEvents.length === 0
-      ? { title: t.list.emptyTitle, body: t.list.emptyBody }
+      ? rosterTab === 'saved'
+        ? { title: t.list.emptySavedTitle, body: t.list.emptySavedBody }
+        : { title: t.list.emptyTitle, body: t.list.emptyBody }
       : null;
   const vertical = !collapsed;
 
@@ -857,30 +890,62 @@ export function ShowRail({
         <div data-sheet-handle="" className="shrink-0 px-3 pt-1 sm:px-5 lg:pt-5">
           <div className="flex items-end justify-between gap-3">
             <h2 className="text-[26px] leading-[0.92] font-medium tracking-[-0.03em] lg:text-[clamp(36px,3vw,44px)]">
-              ① {savedOnly ? t.pages.savedShows : t.list.kicker}
+              ① {rosterTab === 'saved' ? t.pages.savedShows : t.list.kicker}
             </h2>
-            <div className="flex items-end gap-2">
-              {saved.length > 0 && (
+            <span className="mb-0.5 text-[26px] leading-[0.92] font-medium tracking-[-0.03em] text-[#E51919] tabular-nums lg:text-[clamp(36px,3vw,44px)]">
+              {loading && rosterTab !== 'saved' ? '··' : listEvents.length}
+            </span>
+          </div>
+          {onSelectRosterTab && (
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <div role="tablist" aria-label={t.list.kicker} className="flex items-center gap-3 text-[14px] font-medium">
+                {(
+                  [
+                    ['all', t.list.tabAll],
+                    ['in_view', t.list.tabInView],
+                    ['saved', t.list.tabSaved],
+                  ] as const
+                ).map(([tab, label]) => {
+                  const active = rosterTab === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => onSelectRosterTab(tab)}
+                      className={`rr-press inline-flex cursor-pointer items-baseline gap-1 border-b py-0.5 transition-colors ${
+                        active ? 'border-[#161616] text-[#161616]' : 'border-transparent text-[#161616]/50 hover:text-[#161616]'
+                      }`}
+                    >
+                      {tab === 'saved' && (
+                        <Heart className={`h-3 w-3 self-center ${active ? 'fill-[#E51919] text-[#E51919]' : ''}`} aria-hidden="true" />
+                      )}
+                      {label}
+                      <span className="text-[12px] text-[#161616]/45 tabular-nums">{tabCounts[tab]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {onLocateMe && (
                 <button
                   type="button"
-                  onClick={() => setSavedOnly(!savedOnly)}
-                  aria-pressed={savedOnly}
-                  aria-label={t.pages.savedShows}
-                  className={`rr-press mb-0.5 inline-flex h-7 cursor-pointer items-center gap-1 border px-2 text-[13px] font-medium tabular-nums transition-colors ${
-                    savedOnly
-                      ? 'border-[#E51919] bg-[#E51919] text-[#efefef]'
-                      : 'border-[#161616] hover:border-[#E51919] hover:text-[#E51919]'
-                  }`}
+                  onClick={onLocateMe}
+                  disabled={locating}
+                  className="rr-press inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 border border-[#161616] px-2 text-[13px] font-medium transition-colors hover:border-[#E51919] hover:text-[#E51919] disabled:cursor-wait"
                 >
-                  <Heart className={`h-3 w-3 ${savedOnly ? 'fill-current' : ''}`} aria-hidden="true" />
-                  {saved.length}
+                  <LocateFixed className={`h-3.5 w-3.5 ${locating ? 'animate-spin text-[#E51919]' : ''}`} aria-hidden="true" />
+                  {t.list.locateMe}
                 </button>
               )}
-              <span className="mb-0.5 text-[26px] leading-[0.92] font-medium tracking-[-0.03em] text-[#E51919] tabular-nums lg:text-[clamp(36px,3vw,44px)]">
-                {loading ? '··' : listEvents.length}
-              </span>
             </div>
-          </div>
+          )}
+          {tourRouteActive && (
+            <p className="mt-2 flex items-center gap-1.5 text-[13px] font-medium text-[#E51919]">
+              <span aria-hidden="true" className="h-0 w-5 border-t-2 border-dashed border-[#E51919]" />
+              {t.drawer.tourRouteActive}
+            </p>
+          )}
           {activeChips.length > 0 && (
             <div
               data-sheet-hscroll=""
