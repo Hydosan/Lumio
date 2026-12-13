@@ -1,15 +1,28 @@
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { preload } from 'react-dom';
 import { MapExplorer } from '@/components/map/MapExplorer';
+import { MapboxWarmup } from '@/components/map/MapboxWarmup';
 import { loadInitialEventsSnapshot } from '@/lib/events/load-initial';
+import { mapboxPreloadUrls } from '@/lib/mapbox/preload';
+
+function mapboxToken(): string {
+  return process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
+}
 
 // Shows are read on the server, so the map and list have pins and cards on
 // first paint instead of an empty loading state
 async function InitialMapLoader() {
   await connection();
   const [initialData, requestHeaders] = await Promise.all([loadInitialEventsSnapshot(), headers()]);
-  return <MapExplorer initialData={initialData} initialDesktop={!isPhoneOrTabletRequest(requestHeaders)} />;
+  return (
+    <MapExplorer
+      initialData={initialData}
+      initialDesktop={!isPhoneOrTabletRequest(requestHeaders)}
+      mapboxToken={mapboxToken()}
+    />
+  );
 }
 
 /**
@@ -22,12 +35,20 @@ function isPhoneOrTabletRequest(h: Headers): boolean {
   return /Mobi|Android|iPhone|iPad|iPod/i.test(h.get('user-agent') ?? '');
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Per request: the token is a runtime setting, not known at build time
+  await connection();
+  // The map's style and label fonts start downloading with the HTML, in
+  // parallel with the app's scripts, instead of after the map has started
+  for (const href of mapboxPreloadUrls(mapboxToken())) {
+    preload(href, { as: 'fetch', crossOrigin: 'anonymous' });
+  }
   return (
     <>
       {/* Map tiles, style and fonts come from Mapbox: open the connections early */}
       <link rel="preconnect" href="https://api.mapbox.com" crossOrigin="anonymous" />
       <link rel="dns-prefetch" href="https://api.mapbox.com" />
+      <MapboxWarmup />
       <Suspense
         fallback={
           <div className="rr-paper relative flex h-[100dvh] w-screen items-end justify-center pb-5">

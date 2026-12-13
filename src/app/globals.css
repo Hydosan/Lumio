@@ -488,6 +488,60 @@ html[data-lumio-seen] .lumio-entry-boot {
   margin: 10px 10px 0 0;
 }
 
+/* The map frame is a size container, so its overlays can adapt to how much
+   map is showing (the phone sheet changes its height). */
+.lumio-map-frame {
+  container: lumio-map / size;
+}
+@container lumio-map (max-height: 340px) {
+  .lumio-map-controls {
+    flex-direction: row;
+  }
+  .lumio-map-controls > button {
+    margin-top: 0;
+    margin-left: -1px;
+  }
+  .lumio-map-controls > button:first-child {
+    margin-left: 0;
+  }
+}
+
+/* Stand-in while the map loads: a faint survey grid with one slow sweep of
+   light across it, so the frame never looks empty or stuck. */
+.lumio-map-skeleton {
+  background-color: var(--surface-bg);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--surface-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--surface-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center;
+  overflow: hidden;
+}
+.lumio-map-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--surface-bg) 80%, white) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: lumio-map-sweep 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes lumio-map-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumio-map-skeleton::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 
 /* City index rows: an ink block wipes in from the left on hover */
 .rr-city-row::before {

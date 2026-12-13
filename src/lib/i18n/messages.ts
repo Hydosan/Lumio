@@ -58,6 +58,11 @@ export interface Messages {
     coordExact: string;
     coordAddress: string;
     coordCity: string;
+    quickDatesLabel: string;
+    quickAll: string;
+    fitAll: string;
+    focusMap: string;
+    showList: string;
   };
   list: {
     kicker: string;
@@ -269,13 +274,18 @@ export const MESSAGES: Record<Locale, Messages> = {
       cityLabel: '城市',
     },
     map: {
-      loading: 'LOADING MAPBOX...',
+      loading: '地图载入中',
       missingTokenTitle: '缺少 MAPBOX TOKEN',
       missingTokenBody: '请在 .env.local 中设置 NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN 以加载矢量地图。',
       multiShowSuffix: '场',
       coordExact: '精准场馆',
       coordAddress: '地址解析',
       coordCity: '城市中心',
+      quickDatesLabel: '按日期筛选',
+      quickAll: '全部',
+      fitAll: '查看全部演出',
+      focusMap: '放大地图',
+      showList: '显示列表',
     },
     list: {
       kicker: '近期演出',
@@ -492,13 +502,18 @@ export const MESSAGES: Record<Locale, Messages> = {
       cityLabel: 'CITY',
     },
     map: {
-      loading: 'LOADING MAPBOX...',
+      loading: 'Loading map',
       missingTokenTitle: 'MAPBOX TOKEN MISSING',
       missingTokenBody: 'Set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in .env.local to enable Mapbox tiles.',
       multiShowSuffix: 'SHOWS',
       coordExact: 'EXACT VENUE',
       coordAddress: 'ADDRESS',
       coordCity: 'CITY CENTER',
+      quickDatesLabel: 'Filter by date',
+      quickAll: 'All',
+      fitAll: 'See all shows',
+      focusMap: 'Expand map',
+      showList: 'Show list',
     },
     list: {
       kicker: 'LIVE SHOWS',

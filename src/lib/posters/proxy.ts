@@ -72,3 +72,21 @@ export function getDisplayPosterUrl(
   }
   return trimmed;
 }
+
+const warmedPosters = new Set<string>();
+
+/**
+ * Starts downloading a poster at low priority so it's in the browser cache
+ * by the time it's shown (e.g. the big detail poster of the card a phone
+ * user has centred). Each URL is fetched at most once per page.
+ */
+export function warmPoster(posterUrl: string | null | undefined, width: PosterWidthBucket): void {
+  if (typeof window === 'undefined') return;
+  const src = getDisplayPosterUrl(posterUrl, width);
+  if (!src || warmedPosters.has(src)) return;
+  warmedPosters.add(src);
+  const img = new Image();
+  img.decoding = 'async';
+  img.fetchPriority = 'low';
+  img.src = src;
+}

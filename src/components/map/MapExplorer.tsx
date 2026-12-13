@@ -15,7 +15,7 @@ import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
 import { formatCstDateKey } from '@/lib/events/date-key';
 import { haversineMeters } from '@/lib/geo/distance';
-import { DEFAULT_POSTER_URL, getDisplayPosterUrl } from '@/lib/posters/proxy';
+import { DEFAULT_POSTER_URL, getDisplayPosterUrl, warmPoster } from '@/lib/posters/proxy';
 import type { EntryAction, EntryShow } from '../landing/EntrySequence';
 import { formatEditorialDate } from './formatters';
 import {
@@ -24,6 +24,7 @@ import {
   type MapboxStyleKey,
   type MapViewportBounds,
 } from './MapboxCanvas';
+import { MapQuickDates, MapViewControls } from './MapOverlay';
 import { TopBar } from './TopBar';
 import { ShowRail, type RosterTab } from './ShowRail';
 
@@ -77,9 +78,11 @@ interface MapExplorerProps {
   initialData?: EventsApiResponse;
   /** Whether the request looks like a desktop browser (phones get the bottom sheet). */
   initialDesktop?: boolean;
+  /** Mapbox public token from the server, so the map needn't fetch it first. */
+  mapboxToken?: string;
 }
 
-export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerProps) {
+export function MapExplorer({ initialData, initialDesktop = true, mapboxToken }: MapExplorerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -122,6 +125,9 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
   const [previewEventId, setPreviewEventId] = useState<string | null>(null);
   const [mapStyle, setMapStyle] = useState<MapboxStyleKey>('paper');
   const [openPopover, setOpenPopover] = useState<'filters' | 'settings' | null>(null);
+  // Phones: the list folded down to a bar so the map fills the screen
+  const [mapFocused, setMapFocused] = useState(false);
+  const [fitAllRequest, setFitAllRequest] = useState(0);
 
   const surface = mapStyle === 'paper' ? 'paper' : 'ink';
 
@@ -241,6 +247,18 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openPopover, selectedEventSlug, updateParams]);
+
+  // The card a phone user has centred (or a desktop user is pointing at) is
+  // likely the next one opened: fetch its big detail poster ahead of the tap
+  const pointedEventId = hoveredEventId ?? previewEventId;
+  useEffect(() => {
+    if (!pointedEventId) return;
+    const timer = setTimeout(() => {
+      const ev = events.find((e) => e.id === pointedEventId);
+      if (ev) warmPoster(ev.posterUrl, 720);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [pointedEventId, events]);
 
   const selectedEvent = useMemo(
     () =>
@@ -408,6 +426,7 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
             ),
           )}
           <MapboxCanvas
+            token={mapboxToken}
             events={events}
             selectedCity={selectedCity}
             selectedEventSlug={selectedEventSlug}
@@ -420,8 +439,27 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
             }}
             onBoundsChange={setMapBounds}
             locateTarget={locateTarget}
+            fitAllRequest={fitAllRequest}
             tourRouteEvents={tourRouteEvents}
             locale={locale}
+            t={t}
+          />
+          <MapQuickDates
+            selectedDate={selectedDate}
+            hasRange={Boolean(fromDate || toDate)}
+            onSelectDate={(date) => updateParams({ date, from: null, to: null, event: null })}
+            t={t}
+          />
+          <MapViewControls
+            onLocateMe={handleLocateMe}
+            locating={locating}
+            onFitAll={() => {
+              setPreviewEventId(null);
+              if (selectedEventSlug) updateParams({ event: null });
+              setFitAllRequest(Date.now());
+            }}
+            mapFocused={mapFocused}
+            onToggleMapFocus={() => setMapFocused((v) => !v)}
             t={t}
           />
         </div>
@@ -513,6 +551,8 @@ export function MapExplorer({ initialData, initialDesktop = true }: MapExplorerP
           }}
           onHoverEvent={setHoveredEventId}
           onPreviewEvent={setPreviewEventId}
+          mapFocused={mapFocused}
+          onMapFocusChange={setMapFocused}
           locale={locale}
           t={t}
         />

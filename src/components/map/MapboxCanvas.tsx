@@ -41,6 +41,8 @@ export interface LocateTarget {
 }
 
 interface MapboxCanvasProps {
+  /** Public token from the server; when absent it's fetched from /api/public-config. */
+  token?: string;
   events: EventListItem[];
   selectedCity: string;
   selectedEventSlug: string | null;
@@ -53,6 +55,8 @@ interface MapboxCanvasProps {
   onBoundsChange?: (bounds: MapViewportBounds) => void;
   /** Browser location to fly to (locate me). */
   locateTarget?: LocateTarget | null;
+  /** Changes (a timestamp) each time the user asks to see every show on the map again. */
+  fitAllRequest?: number;
   /** An artist's tour stops in date order, drawn as a numbered route. */
   tourRouteEvents?: EventListItem[];
   locale: Locale;
@@ -850,13 +854,15 @@ function reportMapLoad(): void {
   }
 }
 
-// The Mapbox library is ~1.9 MB: start downloading it the moment the map
-// mounts, alongside the token and poster fetches, not after them.
+// The Mapbox library is ~1.9 MB: start downloading it as soon as this module
+// runs in the browser (before React has even hydrated the page), not when the
+// map mounts.
 let mapboxModulePromise: Promise<typeof import('mapbox-gl')> | null = null;
 function loadMapbox() {
   mapboxModulePromise ??= import('mapbox-gl');
   return mapboxModulePromise;
 }
+if (typeof window !== 'undefined') void loadMapbox();
 
 const BUILD_TIME_MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim() ?? '';
 
@@ -869,11 +875,11 @@ const BUILD_TIME_MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.tri
  * build-time value, and reading it during render would make the server HTML
  * and the first client render disagree (a hydration mismatch).
  */
-function useMapboxToken(): { token: string; resolved: boolean } {
+function useMapboxToken(serverToken: string | undefined): { token: string; resolved: boolean } {
   const hydrated = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const [runtime, setRuntime] = useState<string | null>(null);
   useEffect(() => {
-    if (BUILD_TIME_MAPBOX_TOKEN) return;
+    if (BUILD_TIME_MAPBOX_TOKEN || serverToken !== undefined) return;
     let cancelled = false;
     fetch('/api/public-config')
       .then((res) => (res.ok ? res.json() : { mapboxToken: '' }))
@@ -886,7 +892,10 @@ function useMapboxToken(): { token: string; resolved: boolean } {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [serverToken]);
+  // A token handed down by the server is the same in the server HTML and
+  // the first client render, so it can be used straight away
+  if (serverToken !== undefined) return { token: serverToken || BUILD_TIME_MAPBOX_TOKEN, resolved: true };
   if (!hydrated) return { token: '', resolved: false };
   if (BUILD_TIME_MAPBOX_TOKEN) return { token: BUILD_TIME_MAPBOX_TOKEN, resolved: true };
   return { token: runtime ?? '', resolved: runtime !== null };
@@ -898,7 +907,31 @@ function subscribeNoop(): () => void {
 
 const EMPTY_EVENTS: EventListItem[] = [];
 
+/**
+ * Overview camera: frames wherever the shows are, not a fixed view of all
+ * China. The far outliers are trimmed (one show in Ürümqi shouldn't zoom the
+ * whole country out on a phone), so it frames the middle 90% of venues.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function overviewCamera(map: any, pinGroups: VenuePinGroup[]): Record<string, unknown> {
+  const fallback = { center: [112, 31.5], zoom: 4.1, pitch: 0, bearing: 0 };
+  if (pinGroups.length === 0) return fallback;
+  const lngs = pinGroups.map((g) => g.wgsLng).sort((a, b) => a - b);
+  const lats = pinGroups.map((g) => g.wgsLat).sort((a, b) => a - b);
+  const trim = pinGroups.length >= 12 ? Math.floor(pinGroups.length * 0.05) : 0;
+  const small = map.getContainer().clientWidth < 640;
+  const camera = map.cameraForBounds(
+    [
+      [lngs[trim], lats[trim]],
+      [lngs[lngs.length - 1 - trim], lats[lats.length - 1 - trim]],
+    ],
+    { padding: small ? 48 : 64, maxZoom: 9 },
+  );
+  return camera ? { ...camera, pitch: 0, bearing: 0 } : fallback;
+}
+
 export function MapboxCanvas({
+  token: serverToken,
   events,
   selectedCity,
   selectedEventSlug,
@@ -908,19 +941,16 @@ export function MapboxCanvas({
   onSelectEvent,
   onBoundsChange,
   locateTarget = null,
+  fitAllRequest = 0,
   tourRouteEvents = EMPTY_EVENTS,
   locale,
   t,
 }: MapboxCanvasProps) {
-  const { token, resolved: tokenResolved } = useMapboxToken();
+  const { token, resolved: tokenResolved } = useMapboxToken(serverToken);
   const localeRef = useRef(locale);
   const selectedCameraRef = useRef<{ center: [number, number]; zoom: number; pitch: number; bearing: number } | null>(
     null,
   );
-
-  useEffect(() => {
-    void loadMapbox();
-  }, []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const activeStyleRef = useRef<MapboxStyleKey>(mapStyle);
@@ -987,15 +1017,7 @@ export function MapboxCanvas({
 
     async function initMapbox() {
       try {
-        const defaultBitmapTask = fetch(DEFAULT_POSTER_URL)
-          .then(async (res) => {
-            if (res.ok && !cancelled) runtime.defaultBitmap = await createImageBitmap(await res.blob());
-          })
-          .catch(() => {
-            // The fallback poster is optional
-          });
-        const [mapboxModule] = await Promise.all([loadMapbox(), defaultBitmapTask]);
-        const mapboxgl = mapboxModule.default;
+        const mapboxgl = (await loadMapbox()).default;
         if (cancelled || !containerRef.current) return;
 
         mapboxgl.accessToken = token;
@@ -1038,6 +1060,19 @@ export function MapboxCanvas({
         map.on('load', () => {
           if (cancelled) return;
           reportMapLoad();
+          // The stand-in poster (for shows whose own poster fails) is only
+          // needed after the map is up, so it doesn't compete with the tiles
+          fetch(DEFAULT_POSTER_URL)
+            .then(async (res) => (res.ok ? createImageBitmap(await res.blob()) : null))
+            .then((bitmap) => {
+              if (!bitmap) return;
+              if (cancelled) return bitmap.close();
+              runtime.defaultBitmap = bitmap;
+              if (map.hasImage(DEFAULT_ICON_ID)) map.updateImage(DEFAULT_ICON_ID, renderBitmapToPinImageData(bitmap, 1));
+            })
+            .catch(() => {
+              // The fallback poster is optional
+            });
           styleBasemap(map, activeStyleRef.current, localeRef.current);
           runtime.registeredIcons.clear();
           ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
@@ -1251,6 +1286,15 @@ export function MapboxCanvas({
     ensureTourRouteLayers(map, tourRouteEvents);
   }, [mapReady, tourRouteEvents]);
 
+  // "Show all": back out to frame every show on the map, north up
+  useEffect(() => {
+    const map = spriteRuntimeRef.current.map;
+    if (!mapReady || !map || !fitAllRequest) return;
+    const camera = overviewCamera(map, pinGroupsRef.current);
+    if (prefersReducedMotion()) map.jumpTo(camera);
+    else map.flyTo({ ...camera, duration: 1200, curve: 1.6, essential: true });
+  }, [mapReady, fitAllRequest]);
+
   // Locate me: fly to the browser's position
   useEffect(() => {
     const map = spriteRuntimeRef.current.map;
@@ -1353,31 +1397,7 @@ export function MapboxCanvas({
       }
     }
 
-    // Overview: frame wherever the shows are, not a fixed view of all China
-    if (pinGroups.length > 0) {
-      // Trim the far outliers (one show in Ürümqi shouldn't zoom the whole
-      // country out on a phone): frame the middle 90% of venues
-      const lngs = pinGroups.map((g) => g.wgsLng).sort((a, b) => a - b);
-      const lats = pinGroups.map((g) => g.wgsLat).sort((a, b) => a - b);
-      const trim = pinGroups.length >= 12 ? Math.floor(pinGroups.length * 0.05) : 0;
-      const minLng = lngs[trim];
-      const maxLng = lngs[lngs.length - 1 - trim];
-      const minLat = lats[trim];
-      const maxLat = lats[lats.length - 1 - trim];
-      const small = map.getContainer().clientWidth < 640;
-      const camera = map.cameraForBounds(
-        [
-          [minLng, minLat],
-          [maxLng, maxLat],
-        ],
-        { padding: small ? 48 : 64, maxZoom: 9 },
-      );
-      if (camera) {
-        move({ ...camera, pitch: 0, bearing: 0 }, 1800);
-        return;
-      }
-    }
-    move({ center: [112, 31.5], zoom: 4.1, pitch: 0, bearing: 0 }, 1800);
+    move(overviewCamera(map, pinGroups), 1800);
   }, [mapReady, selectedCity, selectedEventSlug, previewEventId, events, pinGroups, tourRouteEvents]);
 
   // Tonight's venues flicker now and then like a neon sign: a few quick
@@ -1427,13 +1447,18 @@ export function MapboxCanvas({
   return (
     <div className="relative h-full w-full bg-[var(--surface-bg)]">
       <div ref={containerRef} className="h-full w-full" />
-      {!mapReady && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--surface-bg)]/85">
-          <div className="border border-[var(--surface-border)] bg-[var(--surface-panel)] px-4 py-2 font-mono text-xs text-[var(--surface-ink)] uppercase">
-            {t.map.loading}
-          </div>
-        </div>
-      )}
+      {/* Until the first tiles draw: a quiet survey grid with a light sweep,
+          which fades away as the map appears underneath */}
+      <div
+        aria-hidden={mapReady}
+        className={`lumio-map-skeleton pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out ${
+          mapReady ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
+        <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 font-mono text-[10px] tracking-[0.08em] text-[var(--surface-ink)]/55 uppercase">
+          {t.map.loading}
+        </span>
+      </div>
     </div>
   );
 }

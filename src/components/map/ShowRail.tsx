@@ -64,11 +64,15 @@ interface ShowRailProps {
   onHoverEvent: (eventId: string | null) => void;
   /** Phones: the show whose card is centred in the peek strip, for the map to glide to. */
   onPreviewEvent?: (eventId: string | null) => void;
+  /** Phones: the list is folded down to its title bar so the map fills the screen. */
+  mapFocused?: boolean;
+  onMapFocusChange?: (focused: boolean) => void;
   locale: Locale;
   t: Messages;
 }
 
-type Snap = 'peek' | 'half' | 'full';
+/** `mini`: the list folded down to its title bar (phones, list view only). */
+type Snap = 'mini' | 'peek' | 'half' | 'full';
 type CardSelect = (ev: EventListItem, poster: HTMLElement | null) => void;
 
 const INITIAL_BATCH = 12;
@@ -280,6 +284,8 @@ export function ShowRail({
   onSelectArtist,
   onHoverEvent,
   onPreviewEvent,
+  mapFocused = false,
+  onMapFocusChange,
   locale,
   t,
 }: ShowRailProps) {
@@ -315,16 +321,33 @@ export function ShowRail({
   // ── Phone and tablet sheet: peek, half or full height ──
   const mode = hasSelection ? 'detail' : 'list';
   const [sheet, setSheet] = useState<{ mode: string; snap: Snap }>({ mode, snap: hasSelection ? 'half' : 'peek' });
-  const snap: Snap = sheet.mode === mode ? sheet.snap : hasSelection ? 'half' : 'peek';
-  const setSnap = useCallback((next: Snap) => setSheet({ mode, snap: next }), [mode]);
+  // Map focus (the folded list) is the parent's, so the map's own button can toggle it
+  const snap: Snap =
+    !isDesktop && mode === 'list' && mapFocused
+      ? 'mini'
+      : sheet.mode === mode
+        ? sheet.snap
+        : hasSelection
+          ? 'half'
+          : 'peek';
+  const setSnap = useCallback(
+    (next: Snap) => {
+      if (mode === 'list') onMapFocusChange?.(next === 'mini');
+      if (next !== 'mini') setSheet({ mode, snap: next });
+    },
+    [mode, onMapFocusChange],
+  );
   const [dragExpanded, setDragExpanded] = useState(false);
-  const [measuredPeek, setMeasuredPeek] = useState<{ list?: number; detail?: number }>({});
-  const collapsed = !isDesktop && snap === 'peek' && !dragExpanded;
+  const [measuredPeek, setMeasuredPeek] = useState<{ list?: number; detail?: number; mini?: number }>({});
+  const mini = !isDesktop && snap === 'mini' && !dragExpanded;
+  const collapsed = !isDesktop && (snap === 'peek' || snap === 'mini') && !dragExpanded;
+  const measureKey = mini ? 'mini' : mode;
 
   const fullPx = Math.max(320, vh - (SHEET_TOP_GAP + safeTop));
   const halfPx = Math.min(fullPx, Math.round(vh * 0.58));
   const peekPx = measuredPeek[mode] ?? (hasSelection ? 190 : 206);
-  const sheetPx = snap === 'peek' ? peekPx : snap === 'half' ? halfPx : fullPx;
+  const miniPx = measuredPeek.mini ?? 72;
+  const sheetPx = snap === 'mini' ? miniPx : snap === 'peek' ? peekPx : snap === 'half' ? halfPx : fullPx;
 
   // Measure the collapsed sheet's natural height (chips, safe area and all)
   useEffect(() => {
@@ -332,18 +355,18 @@ export function ShowRail({
     if (!inner || !collapsed) return;
     const ro = new ResizeObserver(() => {
       const h = Math.ceil(inner.getBoundingClientRect().height) + 1; // + top border
-      setMeasuredPeek((prev) => (prev[mode] === h ? prev : { ...prev, [mode]: h }));
+      setMeasuredPeek((prev) => (prev[measureKey] === h ? prev : { ...prev, [measureKey]: h }));
     });
     ro.observe(inner);
     return () => ro.disconnect();
-  }, [collapsed, mode]);
+  }, [collapsed, measureKey]);
 
   // The map frame ends just above the sheet's resting height (half when open)
   useEffect(() => {
     const host = shellRef.current?.closest('main');
     if (!host || isDesktop) return;
-    host.style.setProperty('--rail-h', `${snap === 'peek' ? peekPx : halfPx}px`);
-  }, [isDesktop, snap, peekPx, halfPx]);
+    host.style.setProperty('--rail-h', `${snap === 'mini' ? miniPx : snap === 'peek' ? peekPx : halfPx}px`);
+  }, [isDesktop, snap, miniPx, peekPx, halfPx]);
 
   const visibleCount = batchState.total === listEvents.length ? batchState.count : INITIAL_BATCH;
   const displayed = useMemo(() => listEvents.slice(0, visibleCount), [listEvents, visibleCount]);
@@ -438,9 +461,9 @@ export function ShowRail({
   useEffect(() => () => window.clearTimeout(previewTimer.current), []);
 
   // Values the touch handlers read without re-binding
-  const live = useRef({ snap, peekPx, halfPx, fullPx, hasSelection, collapsed, setSnap, setSheet, setDragExpanded, goSibling, onCloseDetail, lastDrag: 0 });
+  const live = useRef({ snap, miniPx, peekPx, halfPx, fullPx, hasSelection, collapsed, setSnap, setSheet, setDragExpanded, goSibling, onCloseDetail, lastDrag: 0 });
   useEffect(() => {
-    Object.assign(live.current, { snap, peekPx, halfPx, fullPx, hasSelection, collapsed, setSnap, goSibling, onCloseDetail });
+    Object.assign(live.current, { snap, miniPx, peekPx, halfPx, fullPx, hasSelection, collapsed, setSnap, goSibling, onCloseDetail });
   });
 
   // Drag the sheet by its handle, or by its content when that is scrolled to the
@@ -511,14 +534,15 @@ export function ShowRail({
       }
       if (g.mode === 'sheet') {
         if (e.cancelable) e.preventDefault();
-        const min = l.peekPx * (l.hasSelection ? 0.55 : 0.9);
+        // The list folds down to its title bar; a show's detail drags away entirely
+        const min = l.hasSelection ? l.peekPx * 0.55 : l.miniPx * 0.9;
         let h = g.startH - (p.clientY - g.sy);
         if (h > l.fullPx) h = l.fullPx + (h - l.fullPx) * 0.2;
         if (h < min) h = min - (min - h) * 0.2;
         shell.style.height = `${h}px`;
         g.samples.push({ y: p.clientY, t: e.timeStamp });
         if (g.samples.length > 5) g.samples.shift();
-        if (!g.expanded && l.collapsed && h > l.peekPx + 36) {
+        if (!g.expanded && l.collapsed && h > (l.snap === 'mini' ? l.miniPx : l.peekPx) + 36) {
           g.expanded = true;
           l.setDragExpanded(true);
         }
@@ -540,8 +564,8 @@ export function ShowRail({
         const h = shell.getBoundingClientRect().height;
         const s = cur.samples;
         const v = s.length > 1 ? (s[s.length - 1].y - s[0].y) / Math.max(1, s[s.length - 1].t - s[0].t) : 0;
-        const order: Snap[] = ['peek', 'half', 'full'];
-        const hs = [l.peekPx, l.halfPx, l.fullPx];
+        const order: Snap[] = l.hasSelection ? ['peek', 'half', 'full'] : ['mini', 'peek', 'half', 'full'];
+        const hs = l.hasSelection ? [l.peekPx, l.halfPx, l.fullPx] : [l.miniPx, l.peekPx, l.halfPx, l.fullPx];
         if (l.hasSelection && (h < l.peekPx * 0.8 || (v > 0.8 && l.snap === 'peek' && h < l.peekPx))) {
           l.setDragExpanded(false);
           haptic(8);
@@ -553,7 +577,7 @@ export function ShowRail({
         let idx: number;
         if (v < -0.4) {
           idx = hs.findIndex((x) => x > h + 4);
-          if (idx < 0) idx = 2;
+          if (idx < 0) idx = hs.length - 1;
         } else if (v > 0.4) {
           idx = 0;
           hs.forEach((x, i) => {
@@ -588,7 +612,7 @@ export function ShowRail({
 
   const cycleSnap = () => {
     if (Date.now() - live.current.lastDrag < 400) return;
-    setSnap(snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek');
+    setSnap(snap === 'mini' ? 'peek' : snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek');
   };
 
   const relatedAtVenue =
@@ -641,7 +665,7 @@ export function ShowRail({
       data-sheet-handle=""
       onClick={cycleSnap}
       aria-label={t.pages.dragHandle}
-      aria-expanded={snap !== 'peek'}
+      aria-expanded={snap === 'half' || snap === 'full'}
       className="flex h-5 w-full shrink-0 cursor-grab touch-none items-end justify-center lg:hidden"
     >
       <span aria-hidden="true" className="h-1 w-9 bg-[#161616]/30" />
@@ -890,6 +914,31 @@ export function ShowRail({
         : { title: t.list.emptyTitle, body: t.list.emptyBody }
       : null;
   const vertical = !collapsed;
+
+  // Map focus: the list folded down to its title bar, a tap away from coming back
+  if (mini) {
+    return (
+      <section ref={shellRef} aria-label={t.list.kicker} className={shellClass} style={shellStyle}>
+        <div ref={innerRef} className={innerClass}>
+          {grabber}
+          <button
+            type="button"
+            data-sheet-handle=""
+            onClick={() => setSnap('peek')}
+            aria-label={t.map.showList}
+            className="flex w-full shrink-0 cursor-pointer items-end justify-between gap-3 px-3 pt-1 pb-[max(12px,env(safe-area-inset-bottom))] text-left sm:px-5"
+          >
+            <span className="text-[22px] leading-[0.92] font-medium tracking-[-0.03em]">
+              ① {rosterTab === 'saved' ? t.pages.savedShows : t.list.kicker}
+            </span>
+            <span className="text-[22px] leading-[0.92] font-medium tracking-[-0.03em] text-[#E51919] tabular-nums">
+              {loading && rosterTab !== 'saved' ? '··' : listEvents.length}
+            </span>
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section ref={shellRef} aria-label={t.list.kicker} className={shellClass} style={shellStyle}>
