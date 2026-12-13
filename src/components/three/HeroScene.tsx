@@ -26,6 +26,12 @@ interface HeroSceneProps {
 
 const FOV = 30;
 const CAMERA_Z = 10;
+/** How far above the top edge the cord is anchored (world units). */
+const PIVOT_MARGIN = 0.6;
+/** Shortest straight cord between the anchor and the coil. */
+const MIN_CORD = 0.15;
+/** Most the curly cord may stretch, as a multiple of its rest length. */
+const MAX_STRETCH = 2.6;
 
 export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -107,12 +113,15 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
       view.halfH = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * CAMERA_Z;
       view.halfW = view.halfH * camera.aspect;
       view.mobile = w < 640;
-      view.pivotY = view.halfH + 0.35;
+      // The cord's anchor sits well above the top edge, so the cord always
+      // runs off-screen however the mic swings or bounces.
+      view.pivotY = view.halfH + PIVOT_MARGIN;
       // Where the bottom of the grille should rest
       const headBottom = view.mobile ? -view.halfH * 0.05 : -view.halfH * 0.32;
       const total = view.pivotY - headBottom;
-      view.cordTarget = Math.max(0.15, total - rig.coilLength - rig.micLength);
-      const scale = view.mobile ? 0.9 : 1;
+      // Shrink the rig if even the shortest cord would hang the head too low
+      const scale = Math.min(view.mobile ? 0.9 : 1, total / (MIN_CORD + rig.coilLength + rig.micLength));
+      view.cordTarget = Math.max(MIN_CORD, total / scale - rig.coilLength - rig.micLength);
       rig.pivot.scale.setScalar(scale);
     }
     resize();
@@ -157,7 +166,7 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
     const swing = { theta: 0, vel: 0, phi: 0, phiVel: 0 };
     const twist = { angle: 0.4, vel: 0 };
     const drop = { offset: 0, offsetVel: 0, stretch: 1, stretchVel: 0, started: false };
-    const headLocal = new THREE.Vector3(0, -rig.micLength + 0.42, 0);
+    const headLocal = new THREE.Vector3(0, -rig.headDepth, 0);
     const headWorld = new THREE.Vector3();
 
     rig.pivot.position.set(0, view.pivotY, 0);
@@ -191,11 +200,14 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
           drop.offset = p === 'exit' ? 50 : 0;
           drop.stretch = 1;
         } else {
-          // Underdamped spring: drops, overshoots, bounces on the cord, settles.
+          // Drops in, the curly cord catches it like a bungee, recoils, settles.
           // On exit the target jumps above the viewport and the mic is yanked up.
           const exiting = p === 'exit';
           const offsetTarget = exiting ? view.cordTarget + rig.coilLength + rig.micLength + 2 : 0;
-          const acc = (exiting ? 60 : 34) * (offsetTarget - drop.offset) - (exiting ? 9 : 3.6) * drop.offsetVel;
+          // Below its rest point the mic is held by the stretched coil, which
+          // is stiffer and soaks up the fall
+          const [k, c] = exiting ? [60, 9] : drop.offset < 0 ? [60, 9] : [34, 3.6];
+          const acc = k * (offsetTarget - drop.offset) - c * drop.offsetVel;
           drop.offsetVel += acc * dt;
           drop.offset += drop.offsetVel * dt;
           // The curly cord stretches as the fall brakes, then recoils
@@ -203,8 +215,14 @@ export function HeroScene({ phase, className, onMicTap }: HeroSceneProps) {
           drop.stretchVel += sAcc * dt;
           drop.stretch = THREE.MathUtils.clamp(drop.stretch + drop.stretchVel * dt, 0.7, 1.9);
         }
-        rig.pivot.position.y = view.pivotY + drop.offset;
-        rig.layout(view.cordTarget, drop.stretch);
+        // The anchor never comes below its resting place above the top edge:
+        // any overshoot below rest goes into stretching the coil instead.
+        const below = Math.max(0, -drop.offset) / rig.pivot.scale.y;
+        rig.pivot.position.y = view.pivotY + Math.max(0, drop.offset);
+        rig.layout(
+          view.cordTarget,
+          THREE.MathUtils.clamp(drop.stretch + below / rig.coilLength, 0.7, MAX_STRETCH),
+        );
       }
 
       /* Pendulum swing toward the cursor */
