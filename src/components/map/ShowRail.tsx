@@ -230,7 +230,9 @@ function CompactShowCard({
         wide ? 'w-full' : 'w-[248px] snap-start sm:w-[300px]'
       }`}
     >
-      <div className="relative w-[68px] shrink-0 p-1 sm:w-[88px]">
+      {/* self-start: hug the poster, not the taller text beside it, so the
+          corner marks frame the poster itself */}
+      <div className="relative w-[68px] shrink-0 self-start p-1 sm:w-[88px]">
         <RegistrationDots />
         <PosterFrame posterUrl={ev.posterUrl} title={ev.title} imageWidth={120} dataVtPoster />
       </div>

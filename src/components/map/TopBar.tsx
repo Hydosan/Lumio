@@ -67,6 +67,9 @@ type SearchSuggestion =
   | { kind: 'artist'; key: string; artist: string }
   | { kind: 'show'; key: string; event: EventListItem };
 
+/** How many busy cities the filter panel shows before "More cities". */
+const TOP_FILTER_CITIES = 9;
+
 export function TopBar({
   locale,
   onSelectLocale,
@@ -127,6 +130,22 @@ export function TopBar({
     }));
     return [...withShows, ...featuredRest];
   }, [cityCounts]);
+
+  // The filter panel shows only cities that have shows, and only the busiest
+  // few until asked for more — 49 chips buried the other filters on phones.
+  // A selected city always stays visible, even if it sits further down.
+  const [allCitiesShown, setAllCitiesShown] = useState(false);
+  const panelCities = useMemo(() => {
+    const withShows = filterCities.filter((c) => (countMap.get(c.cityZh) ?? 0) > 0);
+    if (allCitiesShown) return { visible: withShows, hidden: 0 };
+    const visible = withShows.slice(0, TOP_FILTER_CITIES);
+    if (selectedCity !== 'all' && !visible.some((c) => c.cityZh === selectedCity)) {
+      const picked = filterCities.find((c) => c.cityZh === selectedCity);
+      if (picked) visible.push(picked);
+    }
+    const shown = new Set(visible.map((c) => c.cityZh));
+    return { visible, hidden: withShows.filter((c) => !shown.has(c.cityZh)).length };
+  }, [filterCities, countMap, allCitiesShown, selectedCity]);
   const relativeSync = formatRelativeSync(lastSyncedAt, locale);
 
   const hasDateRange = Boolean(fromDate || toDate);
@@ -757,7 +776,7 @@ export function TopBar({
                 >
                   {t.header.allChina}
                 </button>
-                {filterCities.map((city) => {
+                {panelCities.visible.map((city) => {
                   const count = countMap.get(city.cityZh) ?? 0;
                   const active = selectedCity === city.cityZh;
                   return (
@@ -784,6 +803,23 @@ export function TopBar({
                     </button>
                   );
                 })}
+                {(panelCities.hidden > 0 || allCitiesShown) && (
+                  <button
+                    type="button"
+                    aria-expanded={allCitiesShown}
+                    onClick={() => setAllCitiesShown((v) => !v)}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-none border border-dashed border-[var(--surface-border-subtle)] bg-transparent px-2.5 text-[11px] font-semibold text-[var(--surface-muted)] uppercase hover:border-[var(--surface-border)] hover:text-[var(--surface-ink)]"
+                  >
+                    {allCitiesShown ? (
+                      t.filters.fewerCities
+                    ) : (
+                      <>
+                        <span>{t.filters.moreCities}</span>
+                        <span className="text-[10px] tabular-nums">+{panelCities.hidden}</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </section>

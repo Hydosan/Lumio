@@ -49,6 +49,8 @@ export interface Messages {
     dateLabel: string;
     typeLabel: string;
     cityLabel: string;
+    moreCities: string;
+    fewerCities: string;
   };
   map: {
     loading: string;
@@ -272,6 +274,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       dateLabel: '时间',
       typeLabel: '类型',
       cityLabel: '城市',
+      moreCities: '更多城市',
+      fewerCities: '收起',
     },
     map: {
       loading: '地图载入中',
@@ -500,6 +504,8 @@ export const MESSAGES: Record<Locale, Messages> = {
       dateLabel: 'DATE',
       typeLabel: 'TYPE',
       cityLabel: 'CITY',
+      moreCities: 'More cities',
+      fewerCities: 'Show fewer',
     },
     map: {
       loading: 'Loading map',
