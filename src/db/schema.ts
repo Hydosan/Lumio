@@ -196,6 +196,24 @@ export const mapboxUsageDaily = pgTable(
   (table) => [check('mapbox_usage_daily_map_loads_nonneg', sql`${table.mapLoads} >= 0`)],
 );
 
+/**
+ * Artists the admin marks as featured: their shows get the HOT tag, alongside
+ * the artists headlining the biggest tours (see lib/events/hot.ts).
+ */
+export const featuredArtists = pgTable(
+  'featured_artists',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('featured_artists_name_uidx').on(sql`lower(${table.name})`),
+    check('featured_artists_name_len', sql`char_length(${table.name}) between 1 and 80`),
+  ],
+);
+
+export type FeaturedArtistRow = typeof featuredArtists.$inferSelect;
 export type VenueRow = typeof venues.$inferSelect;
 export type NewVenueRow = typeof venues.$inferInsert;
 export type EventRow = typeof events.$inferSelect;

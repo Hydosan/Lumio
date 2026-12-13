@@ -144,6 +144,30 @@ export interface Messages {
     skipToForm: string;
     platforms: Record<'damai' | 'maoyan' | 'showstart' | 'xiaohongshu' | 'wechat' | 'other', string>;
   };
+  extra: {
+    /** "{artist}" is replaced with the artist's name. */
+    hotLabel: string;
+    hotShows: string;
+    originalTitle: string;
+    navArtists: string;
+    artistsTitle: string;
+    artistsLede: string;
+    hotArtists: string;
+    touringArtists: string;
+    /** "{n}" is replaced with the number. */
+    stopsCount: string;
+    citiesCount: string;
+    tourRoute: string;
+    routeOnMap: string;
+    tourStops: string;
+    artistNotFound: string;
+    artistNotFoundBody: string;
+    jumpTo: string;
+    /** "{n}" is replaced with the number. */
+    showAllInGroup: string;
+    groupNextWeek: string;
+    homeHeading: string;
+  };
   landing: {
     loading: string;
     skip: string;
@@ -433,6 +457,27 @@ export const MESSAGES: Record<Locale, Messages> = {
       prevShow: '上一场',
       upNext: '最近的演出',
     },
+    extra: {
+      hotLabel: '热门艺人：{artist}',
+      hotShows: '热门',
+      originalTitle: '原标题',
+      navArtists: '艺人',
+      artistsTitle: '艺人',
+      artistsLede: '正在全国巡演的说唱艺人，按场次排列。',
+      hotArtists: '热门艺人',
+      touringArtists: '巡演中',
+      stopsCount: '{n} 站',
+      citiesCount: '{n} 座城市',
+      tourRoute: '巡演路线',
+      routeOnMap: '在地图上看路线',
+      tourStops: '巡演站点',
+      artistNotFound: '没有找到这位艺人的近期演出',
+      artistNotFoundBody: '可能还没有公布新的演出。看看其他正在巡演的艺人。',
+      jumpTo: '跳到',
+      showAllInGroup: '显示全部 {n} 场',
+      groupNextWeek: '下周',
+      homeHeading: 'LUMIO 全国说唱现场地图',
+    },
     landing: {
       loading: 'LOADING...',
       skip: '跳过...',
@@ -662,6 +707,27 @@ export const MESSAGES: Record<Locale, Messages> = {
       nextShow: 'Next show',
       prevShow: 'Previous show',
       upNext: 'Coming up',
+    },
+    extra: {
+      hotLabel: 'Top artist: {artist}',
+      hotShows: 'Hot',
+      originalTitle: 'Original title',
+      navArtists: 'Artists',
+      artistsTitle: 'Artists',
+      artistsLede: 'Rappers on tour across China, busiest first.',
+      hotArtists: 'Top artists',
+      touringArtists: 'On tour',
+      stopsCount: '{n} stops',
+      citiesCount: '{n} cities',
+      tourRoute: 'Tour route',
+      routeOnMap: 'See the route on the map',
+      tourStops: 'Tour stops',
+      artistNotFound: 'No upcoming shows for this artist',
+      artistNotFoundBody: 'New dates may not be out yet. See who else is on tour.',
+      jumpTo: 'Jump to',
+      showAllInGroup: 'Show all {n}',
+      groupNextWeek: 'Next week',
+      homeHeading: 'LUMIO, a map of hip-hop shows across China',
     },
     landing: {
       loading: 'LOADING...',

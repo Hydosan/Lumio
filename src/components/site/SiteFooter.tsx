@@ -32,13 +32,13 @@ export function SiteFooter({ locale, variant = 'full', className }: SiteFooterPr
   const year = 2026;
   const links = (
     <>
-      <Link href={withLang('/privacy', locale)} className="hover:text-[#E51919]">
+      <Link href={withLang('/privacy', locale)} className="inline-flex min-h-6 items-center hover:text-[#E51919]">
         {c.privacy}
       </Link>
-      <Link href={withLang('/terms', locale)} className="hover:text-[#E51919]">
+      <Link href={withLang('/terms', locale)} className="inline-flex min-h-6 items-center hover:text-[#E51919]">
         {c.terms}
       </Link>
-      <Link href={withLang('/copyright', locale)} className="hover:text-[#E51919]">
+      <Link href={withLang('/copyright', locale)} className="inline-flex min-h-6 items-center hover:text-[#E51919]">
         {c.copyright}
       </Link>
     </>

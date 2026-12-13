@@ -49,6 +49,7 @@ export default async function HomePage() {
       <link rel="preconnect" href="https://api.mapbox.com" crossOrigin="anonymous" />
       <link rel="dns-prefetch" href="https://api.mapbox.com" />
       <MapboxWarmup />
+      <h1 className="sr-only">LUMIO 全国说唱现场地图 · Hip-hop and rap shows across China</h1>
       <Suspense
         fallback={
           <div className="rr-paper relative flex h-[100dvh] w-screen items-end justify-center pb-5">

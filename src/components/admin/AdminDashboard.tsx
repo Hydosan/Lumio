@@ -16,9 +16,10 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import type { EventSubmissionRow, FeedSourceRow, SyncRunRow } from '@/db/schema';
 import { formatCstShortDate } from '../map/formatters';
+import { HotArtistsPanel } from './HotArtistsPanel';
 import { MapboxUsagePanel } from './MapboxUsagePanel';
 
-type AdminTab = 'submissions' | 'feeds' | 'runs' | 'mapbox';
+type AdminTab = 'submissions' | 'feeds' | 'runs' | 'mapbox' | 'hot';
 
 export function AdminDashboard() {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
@@ -395,6 +396,17 @@ export function AdminDashboard() {
           >
             ④ MAPBOX USAGE
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('hot')}
+            className={`cursor-pointer rounded-none border px-3.5 py-2 font-mono text-xs font-semibold uppercase ${
+              tab === 'hot'
+                ? 'border-[#EFEFEF] bg-[#EFEFEF] text-[#161616]'
+                : 'border-[#EFEFEF]/25 text-[#999999] hover:border-[#EFEFEF] hover:text-[#EFEFEF]'
+            }`}
+          >
+            ⑤ HOT ARTISTS
+          </button>
         </div>
 
         {/* Submissions Tab */}
@@ -615,6 +627,7 @@ export function AdminDashboard() {
         )}
 
         {tab === 'mapbox' && <MapboxUsagePanel />}
+        {tab === 'hot' && <HotArtistsPanel />}
       </main>
     </div>
   );

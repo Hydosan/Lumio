@@ -53,6 +53,9 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
+/** Cities shown before "More cities": two rows on a laptop. */
+const TOP_CITIES = 11;
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-1 gap-2 border-b border-[#161616]/20 py-3 sm:grid-cols-[72px_minmax(0,1fr)] sm:items-center sm:py-2">
@@ -76,6 +79,12 @@ export function ShowFilters({
 }) {
   const t = getMessages(locale);
   const active = Boolean(state.city || state.type !== 'all' || state.date !== 'all' || state.price !== 'all' || state.q);
+  // The busiest cities, and the selected one wherever it ranks; the rest fold away
+  const withShows = cities.filter((c) => c.count > 0);
+  const topCities = withShows.slice(0, TOP_CITIES);
+  const picked = state.city ? cities.find((c) => c.cityZh === state.city) : undefined;
+  if (picked && !topCities.includes(picked)) topCities.push(picked);
+  const moreCities = withShows.filter((c) => !topCities.includes(c));
   const dates: Array<[DatePreset, string]> = [
     ['all', t.pages.anyTime],
     ['tonight', t.filters.tonight],
@@ -151,12 +160,33 @@ export function ShowFilters({
           <Chip href={hrefWith(state, locale, { city: null })} active={!state.city}>
             {t.pages.allCities}
           </Chip>
-          {cities.map((c) => (
+          {topCities.map((c) => (
             <Chip key={c.cityZh} href={hrefWith(state, locale, { city: c.cityZh })} active={state.city === c.cityZh}>
               <span>{locale === 'zh' ? c.cityZh : c.cityEn}</span>
               <span className="text-[12px] opacity-55 tabular-nums">{c.count}</span>
             </Chip>
           ))}
+          {moreCities.length > 0 && (
+            <>
+              {/* No-JS toggle: the checkbox reveals the quieter cities after it */}
+              <input id="more-cities" type="checkbox" className="peer sr-only" />
+              <label
+                htmlFor="more-cities"
+                className="rr-press inline-flex shrink-0 cursor-pointer items-baseline gap-1.5 border border-dashed border-[#161616]/40 px-2.5 py-1.5 text-[14px] font-medium whitespace-nowrap text-[#161616]/65 peer-checked:hidden peer-focus-visible:outline-2 peer-focus-visible:outline-[#E51919] hover:border-[#161616] sm:py-1"
+              >
+                {t.filters.moreCities}
+                <span className="text-[12px] tabular-nums">+{moreCities.length}</span>
+              </label>
+              {moreCities.map((c) => (
+                <span key={c.cityZh} className="hidden peer-checked:inline-flex">
+                  <Chip href={hrefWith(state, locale, { city: c.cityZh })} active={false}>
+                    <span>{locale === 'zh' ? c.cityZh : c.cityEn}</span>
+                    <span className="text-[12px] opacity-55 tabular-nums">{c.count}</span>
+                  </Chip>
+                </span>
+              ))}
+            </>
+          )}
         </Row>
         <Row label={t.pages.filterDate}>
           {dates.map(([value, label]) => (

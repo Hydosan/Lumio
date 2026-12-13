@@ -20,6 +20,7 @@ import {
   parseBbox,
   parseCstDateBound,
 } from '@/lib/events/query';
+import { markHot } from '@/lib/events/hot-server';
 import type { EventListItem, EventsApiResponse } from '@/lib/events/types';
 import { z } from 'zod';
 
@@ -158,7 +159,7 @@ export async function queryEventsSnapshot(q: EventsQuery): Promise<EventsApiResp
       .orderBy(desc(sql`count(*)`)),
   ]);
 
-  const items = rows.map(mapEventRowToListItem);
+  const items = await markHot(rows.map(mapEventRowToListItem));
   const latestSyncRow = latestSync[0];
   const lastSyncedAt = latestSyncRow?.finishedAt
     ? latestSyncRow.finishedAt.toISOString()

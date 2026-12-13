@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, lte, ne, or, sql, type SQL } from 'drizzle-orm
 import { getDb, isDatabaseConfigured } from '@/db';
 import { events } from '@/db/schema';
 import { computeCstDateWindow, PRICE_PRESETS, type DatePreset, type EventTypeFilter, type PricePreset } from './query';
+import { markHot } from './hot-server';
 import type { CityCountItem, EventListItem } from './types';
 
 export function toEventListItem(row: typeof events.$inferSelect): EventListItem {
@@ -46,7 +47,7 @@ export async function listUpcomingShows(options: { cityZh?: string; limit?: numb
     .where(where)
     .orderBy(asc(events.startTime))
     .limit(options.limit ?? 500);
-  return rows.map(toEventListItem);
+  return markHot(rows.map(toEventListItem));
 }
 
 /** Same price steps as the map's filter. */
@@ -92,7 +93,7 @@ export async function listFilteredShows(filters: ShowFilters): Promise<EventList
     .where(and(...conditions))
     .orderBy(asc(events.startTime))
     .limit(500);
-  return rows.map(toEventListItem);
+  return markHot(rows.map(toEventListItem));
 }
 
 /** Upcoming show counts per city, busiest first. */
@@ -136,5 +137,6 @@ export async function getShowBySlug(slug: string): Promise<{
       .orderBy(asc(events.startTime))
       .limit(8),
   ]);
-  return { show: toEventListItem(row), atVenue: atVenue.map(toEventListItem), inCity: inCity.map(toEventListItem) };
+  const [show, ...rest] = await markHot([toEventListItem(row), ...atVenue.map(toEventListItem), ...inCity.map(toEventListItem)]);
+  return { show, atVenue: rest.slice(0, atVenue.length), inCity: rest.slice(atVenue.length) };
 }

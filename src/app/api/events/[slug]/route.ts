@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { getDb, isDatabaseConfigured } from '@/db';
 import { events } from '@/db/schema';
+import { markHot } from '@/lib/events/hot-server';
 import type { EventDetailResponse, EventListItem } from '@/lib/events/types';
 
 function toEventListItem(row: typeof events.$inferSelect): EventListItem {
@@ -70,8 +71,6 @@ export async function GET(
     .orderBy(asc(events.startTime))
     .limit(5);
 
-  return NextResponse.json({
-    event: toEventListItem(row),
-    relatedAtVenue: related.map(toEventListItem),
-  });
+  const [event, ...relatedAtVenue] = await markHot([toEventListItem(row), ...related.map(toEventListItem)]);
+  return NextResponse.json({ event, relatedAtVenue });
 }

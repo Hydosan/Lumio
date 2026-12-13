@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupShowsByDay, showGroupFor } from './groups';
+import { groupShowsByDay, groupShowsForList, showGroupFor } from './groups';
 
 // Friday 2026-12-11, 22:00 in Shanghai (14:00 UTC)
 const now = new Date('2026-12-11T14:00:00Z');
@@ -35,5 +35,27 @@ describe('groupShowsByDay', () => {
       ['today', ['a']],
       ['later', ['b', 'c']],
     ]);
+  });
+});
+
+describe('groupShowsForList', () => {
+  // Wednesday 2026-12-16, 10:00 in Shanghai
+  const now = new Date('2026-12-16T02:00:00Z');
+  const at = (d: string) => ({ startTime: `${d}T12:00:00Z` });
+  it('splits into days, weeks, then months', () => {
+    const groups = groupShowsForList(
+      [at('2026-12-16'), at('2026-12-17'), at('2026-12-19'), at('2026-12-22'), at('2026-12-28'), at('2027-01-05'), at('2027-02-01')],
+      now,
+    );
+    expect(groups.map((g) => [g.key, g.items.length])).toEqual([
+      ['today', 1],
+      ['tomorrow', 1],
+      ['thisWeek', 1],
+      ['nextWeek', 1],
+      ['2026-12', 1],
+      ['2027-01', 1],
+      ['2027-02', 1],
+    ]);
+    expect(groups[5].month).toEqual({ year: 2027, month: 1 });
   });
 });

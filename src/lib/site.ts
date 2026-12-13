@@ -21,3 +21,6 @@ export function langFromSearchParams(sp: Record<string, string | string[] | unde
 }
 
 export type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** The site's public address, for links that leave the page (share cards, structured data). */
+export const SITE_URL = 'https://lumio.lumio-live.workers.dev';

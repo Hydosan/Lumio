@@ -20,7 +20,11 @@ import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { RollText } from '@/components/ui/RollText';
 import { citySlug } from '@/lib/cities';
+import { orderedArtists, showTitle, usefulDescription } from '@/lib/events/display';
 import { getShowBySlug } from '@/lib/events/server';
+import { HotTag, hotLabelFor } from '@/components/site/HotTag';
+import { artistHref } from '@/lib/artists';
+import { showJsonLd, showOgImage } from '@/lib/seo';
 import { getMessages } from '@/lib/i18n';
 import { langFromSearchParams, withLang, type PageSearchParams } from '@/lib/site';
 
@@ -31,9 +35,28 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const found = await getShowBySlug(decodeURIComponent(slug));
   if (!found) return { title: 'LUMIO' };
   const { show } = found;
+  const title = `${showTitle(show, 'zh')} · ${show.cityZh}`;
+  const description = [
+    formatCstDateTime(show.startTime, 'zh'),
+    `${show.cityZh} · ${show.venueName}`,
+    orderedArtists(show).slice(0, 6).join(' / '),
+  ]
+    .filter(Boolean)
+    .join(' ｜ ');
+  const image = showOgImage(show);
   return {
-    title: `${show.title} · LUMIO`,
-    description: `${show.cityZh} · ${show.venueName}`,
+    title: `${title} · LUMIO`,
+    description,
+    alternates: { canonical: `/shows/${encodeURIComponent(show.slug)}` },
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      siteName: 'LUMIO',
+      locale: 'zh_CN',
+      images: [image ? { url: image, alt: title } : { url: '/og.png', width: 1200, height: 630, alt: 'LUMIO' }],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [image ?? '/og.png'] },
   };
 }
 
@@ -59,9 +82,13 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
   const isXhs = show.sourcePlatform === 'xiaohongshu';
   const amapHref = `https://uri.amap.com/marker?position=${show.lng},${show.lat}&name=${encodeURIComponent(show.venueName)}`;
   const mapHref = withLang(`/?event=${encodeURIComponent(show.slug)}`, locale);
+  const displayTitle = showTitle(show, locale);
+  const hotLabel = hotLabelFor(show.hotArtist, t.extra.hotLabel);
+  const description = usefulDescription(show.description);
+  const lineup = orderedArtists(show);
   const actionTarget = {
     slug: show.slug,
-    title: show.title,
+    title: displayTitle,
     startTime: show.startTime,
     endTime: show.endTime,
     venueName: show.venueName,
@@ -77,12 +104,12 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
     <div className="rr-cursor min-h-[100dvh] bg-[var(--rr-paper)] pb-[calc(72px+env(safe-area-inset-bottom))] text-[#161616] lg:pb-0">
       <SiteHeader locale={locale} path={`/shows/${encodeURIComponent(show.slug)}`} current="shows" />
       <main className="mx-auto max-w-[1440px] px-3 sm:px-5">
-        <nav aria-label="breadcrumb" className="flex flex-wrap gap-x-2 pt-5 text-[14px] font-medium text-[#161616]/60">
-          <Link href={withLang('/shows', locale)} className="hover:text-[#E51919]">
+        <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-x-2 pt-4 text-[14px] font-medium text-[#161616]/60">
+          <Link href={withLang('/shows', locale)} className="inline-flex min-h-7 items-center hover:text-[#E51919]">
             {t.pages.allShows}
           </Link>
           <span aria-hidden="true">/</span>
-          <Link href={cityHref} className="hover:text-[#E51919]">
+          <Link href={cityHref} className="inline-flex min-h-7 items-center hover:text-[#E51919]">
             {city}
           </Link>
         </nav>
@@ -94,13 +121,15 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               <span aria-hidden="true" className={`${DOT} top-0 right-0`} />
               <span aria-hidden="true" className={`${DOT} bottom-0 left-0`} />
               <span aria-hidden="true" className={`${DOT} right-0 bottom-0`} />
-              <ExpandablePoster posterUrl={show.posterUrl} title={show.title} locale={locale}>
+              <ExpandablePoster posterUrl={show.posterUrl} title={displayTitle} locale={locale}>
                 <PosterFrame
                   posterUrl={show.posterUrl}
-                  title={show.title}
+                  title={displayTitle}
                   imageWidth={720}
                   priority
                   transitionName="lumio-poster"
+                  hotLabel={hotLabel}
+                  hotSize="md"
                 />
               </ExpandablePoster>
               <PosterTransitionTarget id={show.slug} />
@@ -108,13 +137,26 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
           </div>
 
           <div className="min-w-0">
-            <p className="text-[18px] font-medium text-[#E51919] tabular-nums">{formatCstDateTime(show.startTime, locale)}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px] font-medium text-[#E51919] tabular-nums">
+              <span>{formatCstDateTime(show.startTime, locale)}</span>
+              {hotLabel && show.hotArtist && (
+                <Link href={withLang(artistHref(show.hotArtist), locale)} className="inline-flex" aria-label={hotLabel}>
+                  <HotTag label={hotLabel} size="sm" />
+                </Link>
+              )}
+            </p>
             <h1
-              data-print={show.title}
+              data-print={displayTitle}
               className="rr-print mt-2 text-[36px] leading-[0.95] font-medium tracking-[-0.035em] break-words sm:text-[clamp(44px,5vw,80px)]"
             >
-              {show.title}
+              {displayTitle}
             </h1>
+            {displayTitle !== show.title && (
+              <p className="mt-3 max-w-[62ch] text-[13px] leading-snug text-[#161616]/55">
+                <span className="text-[#161616]/45">{t.extra.originalTitle}：</span>
+                {show.title}
+              </p>
+            )}
 
             <ShowActions show={actionTarget} locale={locale} className="mt-5" />
 
@@ -122,7 +164,7 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               <div className="col-span-2 border-b border-[#161616]/20 py-3">
                 <dt className="text-[13px] text-[#161616]/55">{t.drawer.venueLabel}</dt>
                 <dd className="mt-0.5 text-[18px] leading-snug font-medium">
-                  <Link href={cityHref} className="underline decoration-1 underline-offset-[3px] hover:text-[#E51919]">
+                  <Link href={cityHref} className="inline-block py-0.5 underline decoration-1 underline-offset-[3px] hover:text-[#E51919]">
                     {city}
                   </Link>{' '}
                   · {show.venueName}
@@ -151,16 +193,17 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               </p>
             )}
 
-            {show.artists.length > 0 && (
+            {lineup.length > 0 && (
               <div className="mt-7">
                 <h2 className="text-[13px] text-[#161616]/55">{t.drawer.artists}</h2>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {show.artists.map((artist) => (
+                  {lineup.map((artist) => (
                     <li key={artist}>
                       <Link
-                        href={withLang(`/?q=${encodeURIComponent(artist)}`, locale)}
-                        className="rr-btn inline-block border border-[#161616] px-2.5 py-1 text-[15px] font-medium"
+                        href={withLang(artistHref(artist), locale)}
+                        className="rr-btn inline-flex min-h-9 items-center gap-1.5 border border-[#161616] px-2.5 py-1 text-[15px] font-medium"
                       >
+                        {artist === show.hotArtist && hotLabel && <HotTag label={hotLabel} size="xs" />}
                         {artist}
                       </Link>
                     </li>
@@ -169,9 +212,9 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
               </div>
             )}
 
-            {show.description && (
+            {description && (
               <p className="mt-7 max-w-[62ch] text-[15px] leading-relaxed whitespace-pre-line text-[#161616]/80">
-                {show.description}
+                {description}
               </p>
             )}
 
@@ -202,7 +245,7 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
             </div>
             <Link
               href={mapHref}
-              className="mt-6 inline-flex items-center gap-1.5 text-[15px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919] lg:hidden"
+              className="mt-6 inline-flex min-h-9 items-center gap-1.5 text-[15px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919] lg:hidden"
             >
               <MapPin className="h-4 w-4" aria-hidden="true" />
               {t.pages.viewOnMap}
@@ -227,7 +270,7 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
           <section className="mt-16">
             <div className="flex items-baseline justify-between border-b border-[#161616] pb-2">
               <h2 className="text-[28px] leading-none font-medium tracking-[-0.02em]">{t.pages.moreInCity}</h2>
-              <Link href={cityHref} className="text-[14px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919]">
+              <Link href={cityHref} className="inline-flex min-h-7 items-center text-[14px] font-medium underline decoration-1 underline-offset-[3px] hover:text-[#E51919]">
                 {city}
               </Link>
             </div>
@@ -240,6 +283,11 @@ async function ShowContent({ params, searchParams }: { params: Params; searchPar
         )}
       </main>
       <SiteFooter locale={locale} />
+      <script
+        type="application/ld+json"
+        // Event details for search engines; built from our own data, with < escaped
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(showJsonLd(show, displayTitle)).replace(/</g, '\\u003c') }}
+      />
 
       {/* Phones and tablets: buy and directions stay in reach while reading */}
       <div className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_auto] gap-2 border-t border-[#161616] bg-[var(--rr-paper)] px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-5 lg:hidden">

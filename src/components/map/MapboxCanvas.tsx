@@ -89,6 +89,8 @@ interface VenueGeoJsonFeature {
     iconId: string;
     /** 1 when a show here starts within the next 36 hours. */
     soon: number;
+    /** 1 when a show here has a top or featured artist (HOT). */
+    hot: number;
   };
 }
 
@@ -163,6 +165,7 @@ function toGeoJson(
           primaryType: g.primaryType,
           iconId,
           soon: g.events.some((e) => Date.parse(e.startTime) - now < SOON_MS) ? 1 : 0,
+          hot: g.events.some((e) => e.hotArtist) ? 1 : 0,
         },
       };
     }),
@@ -360,6 +363,36 @@ function styleBasemap(map: any, styleKey: MapboxStyleKey, locale: Locale) {
 }
 
 /** High-resolution 176x216 (2x HiDPI = 88x108 logical) Rebellion-framed poster sprite. */
+const HOT_BADGE_ICON_ID = 'lumio-hot-badge';
+const HOT_POSTER_LAYERS = ['rapmap-unclustered-posters', 'rapmap-hot-badges'] as const;
+
+/**
+ * The HOT stamp for map posters: drawn on a transparent canvas the size of a
+ * poster pin, in its top-left corner, so a layer with the same size, anchor
+ * and offset as the posters lands it exactly on each poster's corner.
+ */
+function createHotBadgeImageData(): ImageData {
+  const canvas = document.createElement('canvas');
+  canvas.width = 176;
+  canvas.height = 216;
+  const ctx = canvas.getContext('2d')!;
+  const x = 4;
+  const y = 4;
+  const w = 84;
+  const h = 36;
+  ctx.fillStyle = '#E51919';
+  ctx.fillRect(x, y, w, h);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#161616';
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = '#EFEFEF';
+  ctx.font = '700 24px "DIN Pro", "Inter Tight", "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('HOT', x + w / 2, y + h / 2 + 1);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 function renderBitmapToPinImageData(bitmap: ImageBitmap, count: number): ImageData {
   const w = 176;
   const h = 216;
@@ -617,6 +650,33 @@ function ensureVenueLayers(
         'icon-ignore-placement': true,
         'icon-size': buildIconSizeExpression(activeKeyRef.current, posterScale(map)),
         // Posters stand just above their ground dot, like a flyer on a post
+        'icon-anchor': 'bottom',
+        'icon-offset': [0, -10],
+      },
+      paint: {
+        'icon-opacity': 1,
+        'icon-opacity-transition': { duration: 450 },
+        'icon-translate': [0, 0],
+        'icon-translate-transition': { duration: 450 },
+      },
+    });
+  }
+
+  // HOT stamps ride on top of their posters: same size, anchor and offset
+  if (!map.hasImage(HOT_BADGE_ICON_ID)) {
+    map.addImage(HOT_BADGE_ICON_ID, createHotBadgeImageData(), { pixelRatio: 2 });
+  }
+  if (!map.getLayer('rapmap-hot-badges')) {
+    map.addLayer({
+      id: 'rapmap-hot-badges',
+      type: 'symbol',
+      source: 'rapmap-venues',
+      filter: ['all', isVenue, ['==', ['get', 'hot'], 1]],
+      layout: {
+        'icon-image': HOT_BADGE_ICON_ID,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-size': buildIconSizeExpression(activeKeyRef.current, posterScale(map)),
         'icon-anchor': 'bottom',
         'icon-offset': [0, -10],
       },
@@ -1260,18 +1320,22 @@ export function MapboxCanvas({
     if (!mapReady || !map) return;
     // Filter changes: posters dip out and fade back in with the new set
     if (map.getLayer('rapmap-unclustered-posters') && !prefersReducedMotion()) {
-      // Posters drop onto their posts with the new set
-      const layer = 'rapmap-unclustered-posters';
-      map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 0 });
-      map.setPaintProperty(layer, 'icon-translate-transition', { duration: 0 });
-      map.setPaintProperty(layer, 'icon-opacity', 0);
-      map.setPaintProperty(layer, 'icon-translate', [0, -16]);
+      // Posters (and their HOT stamps) drop onto their posts with the new set
+      for (const layer of HOT_POSTER_LAYERS) {
+        if (!map.getLayer(layer)) continue;
+        map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 0 });
+        map.setPaintProperty(layer, 'icon-translate-transition', { duration: 0 });
+        map.setPaintProperty(layer, 'icon-opacity', 0);
+        map.setPaintProperty(layer, 'icon-translate', [0, -16]);
+      }
       requestAnimationFrame(() => {
-        if (!map.getLayer(layer)) return;
-        map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 450 });
-        map.setPaintProperty(layer, 'icon-translate-transition', { duration: 450 });
-        map.setPaintProperty(layer, 'icon-opacity', 1);
-        map.setPaintProperty(layer, 'icon-translate', [0, 0]);
+        for (const layer of HOT_POSTER_LAYERS) {
+          if (!map.getLayer(layer)) continue;
+          map.setPaintProperty(layer, 'icon-opacity-transition', { duration: 450 });
+          map.setPaintProperty(layer, 'icon-translate-transition', { duration: 450 });
+          map.setPaintProperty(layer, 'icon-opacity', 1);
+          map.setPaintProperty(layer, 'icon-translate', [0, 0]);
+        }
       });
     }
     ensureVenueLayers(runtime, map, pinGroupsRef, activeKeyRef);
@@ -1308,12 +1372,10 @@ export function MapboxCanvas({
   useEffect(() => {
     const map = spriteRuntimeRef.current.map;
     if (!mapReady || !map) return;
-    if (map.getLayer('rapmap-unclustered-posters')) {
-      map.setLayoutProperty(
-        'rapmap-unclustered-posters',
-        'icon-size',
-        buildIconSizeExpression(activeKey, posterScale(map)),
-      );
+    for (const layer of HOT_POSTER_LAYERS) {
+      if (map.getLayer(layer)) {
+        map.setLayoutProperty(layer, 'icon-size', buildIconSizeExpression(activeKey, posterScale(map)));
+      }
     }
   }, [mapReady, activeKey]);
 

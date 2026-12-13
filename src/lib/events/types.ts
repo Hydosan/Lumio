@@ -32,6 +32,8 @@ export interface EventListItem {
   sourcePlatform: SourcePlatform;
   ticketUrl: string | null;
   lastSeenAt: string;
+  /** The top or featured artist on the bill, when the show gets the HOT tag. */
+  hotArtist?: string | null;
 }
 
 export interface CityCountItem {

@@ -21,6 +21,7 @@ import {
   type PricePreset,
 } from '@/lib/events/filters';
 import type { CityCountItem, EventListItem } from '@/lib/events/types';
+import { showTitle } from '@/lib/events/display';
 import type { Locale, Messages } from '@/lib/i18n';
 import { CalendarPicker } from '../ui/CalendarPicker';
 import { LumioLogo } from '../brand/LumioLogo';
@@ -347,6 +348,7 @@ export function TopBar({
                 [
                   ['/shows', t.pages.navShows],
                   ['/cities', t.pages.navCities],
+                  ['/artists', t.extra.navArtists],
                   ['/submit', t.pages.navSubmit],
                 ] as const
               ).map(([href, label]) => (
@@ -563,7 +565,7 @@ export function TopBar({
                               <span className="flex min-w-0 flex-1 items-center gap-2">
                                 <Ticket className="h-3 w-3 shrink-0 text-[#E51919]" aria-hidden="true" />
                                 <span className="min-w-0 flex-1 truncate font-semibold">
-                                  {ev.title}
+                                  {showTitle(ev, locale)}
                                 </span>
                               </span>
                               <span className="shrink-0 text-[10px] opacity-75 tabular-nums">
@@ -906,6 +908,7 @@ export function TopBar({
                 [
                   ['/shows', t.pages.navShows],
                   ['/cities', t.pages.navCities],
+                  ['/artists', t.extra.navArtists],
                 ] as const
               ).map(([href, label]) => (
                 <Link

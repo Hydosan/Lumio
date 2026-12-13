@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist_Mono, Inter_Tight } from 'next/font/google';
+import { SITE_URL } from '@/lib/site';
 import './globals.css';
 
 // Clean grotesk in the Neue Montreal family of feel: medium weight, tight, mixed case.
@@ -15,16 +16,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'LUMIO · 说唱现场地图',
   description:
-    'LUMIO — China hip-hop & rap livehouse, concert, and festival map powered by Mapbox, ShowStart & Xiaohongshu.',
+    'LUMIO 全国说唱现场地图：livehouse、演唱会和音乐节，按日期和城市查找。A map of hip-hop and rap shows across China.',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'LUMIO', statusBarStyle: 'default' },
   openGraph: {
     title: 'LUMIO · 说唱现场地图',
-    description:
-      'Discover upcoming hip-hop & rap shows across China on LUMIO.',
+    description: '全国说唱现场地图 · Hip-hop and rap shows across China',
     type: 'website',
+    siteName: 'LUMIO',
+    locale: 'zh_CN',
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'LUMIO 全国说唱现场地图' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'LUMIO · 说唱现场地图',
+    description: '全国说唱现场地图 · Hip-hop and rap shows across China',
+    images: ['/og.png'],
   },
 };
 

@@ -11,6 +11,7 @@ import {
   type PricePreset,
 } from '@/lib/events/filters';
 import type { CityCountItem, EventListItem, EventsApiResponse } from '@/lib/events/types';
+import { showTitle } from '@/lib/events/display';
 import { gcj02ToWgs84 } from '@/lib/geo/coord-transform';
 import { getMessages, normalizeLocale, type Locale } from '@/lib/i18n';
 import { formatCstDateKey } from '@/lib/events/date-key';
@@ -342,7 +343,7 @@ export function MapExplorer({ initialData, initialDesktop = true, mapboxToken }:
       .slice(0, 4)
       .map((ev) => ({
         slug: ev.slug,
-        title: ev.title,
+        title: showTitle(ev, locale),
         thumbUrl: getDisplayPosterUrl(ev.posterUrl, 120) ?? DEFAULT_POSTER_URL,
         dateLabel: formatEditorialDate(ev.startTime, locale),
       }));
@@ -372,7 +373,7 @@ export function MapExplorer({ initialData, initialDesktop = true, mapboxToken }:
   const landingVisible = entryStage === 'intro' || entryStage === 'landing';
   useEffect(() => {
     if (!landingVisible) return;
-    for (const path of ['/shows', '/cities', '/submit']) {
+    for (const path of ['/shows', '/cities', '/artists', '/submit']) {
       try {
         router.prefetch(path);
       } catch {

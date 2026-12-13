@@ -8,6 +8,8 @@ import { groupShowsByDay, type ShowGroupKey } from '@/lib/events/groups';
 import type { DatePreset, EventTypeFilter, PricePreset } from '@/lib/events/filters';
 import type { EventType } from '@/db/schema';
 import type { EventDetailResponse, EventListItem } from '@/lib/events/types';
+import { orderedArtists, showTitle } from '@/lib/events/display';
+import { HotTag, hotLabelFor } from '@/components/site/HotTag';
 import type { Locale, Messages } from '@/lib/i18n';
 import {
   buildTicketSerial,
@@ -185,12 +187,13 @@ function ShowCard({
         <RegistrationDots />
         <PosterFrame
           posterUrl={ev.posterUrl}
-          title={ev.title}
+          title={showTitle(ev, locale)}
           serial={buildTicketSerial(ev)}
           imageWidth={360}
           dataVtPoster
           showSeeMoreHover
           seeMoreLabel={t.list.seeMore}
+          hotLabel={hotLabelFor(ev.hotArtist, t.extra.hotLabel)}
         />
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-2 text-[12px] font-medium tabular-nums">
@@ -198,7 +201,7 @@ function ShowCard({
         <span className="truncate text-[#161616]/60">{locale === 'zh' ? ev.cityZh : ev.cityEn}</span>
       </div>
       <div className="mt-0.5 line-clamp-2 text-[14px] leading-[1.15] font-medium tracking-[-0.01em] text-[#161616] decoration-1 underline-offset-2 group-hover:underline">
-        {ev.title}
+        {showTitle(ev, locale)}
       </div>
       <div className="mt-1 truncate text-[12px] text-[#161616]/55">{ev.venueName}</div>
     </button>
@@ -234,7 +237,14 @@ function CompactShowCard({
           corner marks frame the poster itself */}
       <div className="relative w-[68px] shrink-0 self-start p-1 sm:w-[88px]">
         <RegistrationDots />
-        <PosterFrame posterUrl={ev.posterUrl} title={ev.title} imageWidth={120} dataVtPoster />
+        <PosterFrame
+          posterUrl={ev.posterUrl}
+          title={showTitle(ev, locale)}
+          imageWidth={120}
+          dataVtPoster
+          hotLabel={hotLabelFor(ev.hotArtist, t.extra.hotLabel)}
+          hotSize="xs"
+        />
       </div>
       <div className="flex min-w-0 flex-1 flex-col py-0.5">
         <div className="flex items-baseline justify-between gap-2 text-[12px] font-medium tabular-nums">
@@ -245,7 +255,7 @@ function CompactShowCard({
           </span>
         </div>
         <div className="mt-1 line-clamp-2 text-[15px] leading-[1.15] font-medium tracking-[-0.01em] text-[#161616] sm:text-[16px]">
-          {ev.title}
+          {showTitle(ev, locale)}
         </div>
         <div className="mt-auto truncate pt-1 text-[12px] text-[#161616]/60">{ev.venueName}</div>
         <div className="truncate text-[12px] font-medium tabular-nums">
@@ -668,7 +678,7 @@ export function ShowRail({
       onClick={cycleSnap}
       aria-label={t.pages.dragHandle}
       aria-expanded={snap === 'half' || snap === 'full'}
-      className="flex h-5 w-full shrink-0 cursor-grab touch-none items-end justify-center lg:hidden"
+      className="flex h-6 w-full shrink-0 cursor-grab touch-none items-end justify-center lg:hidden"
     >
       <span aria-hidden="true" className="h-1 w-9 bg-[#161616]/30" />
     </button>
@@ -683,7 +693,7 @@ export function ShowRail({
     const next = selectedIndex >= 0 ? (events[selectedIndex + 1] ?? null) : null;
     const amapHref = `https://uri.amap.com/marker?position=${ev.lng},${ev.lat}&name=${encodeURIComponent(ev.venueName)}`;
     return (
-      <section ref={shellRef} aria-label={ev.title} className={shellClass} style={shellStyle}>
+      <section ref={shellRef} aria-label={showTitle(ev, locale)} className={shellClass} style={shellStyle}>
         <div ref={innerRef} className={innerClass}>
           {grabber}
           <div data-sheet-handle="" className="flex shrink-0 items-center justify-between gap-2 px-3 pt-1 pb-2 sm:px-5 lg:pt-3">
@@ -739,7 +749,7 @@ export function ShowRail({
               <span className="shrink-0 text-[13px] font-medium text-[#E51919] tabular-nums">
                 {formatCstShortDate(ev.startTime, locale)}
               </span>
-              <span className="min-w-0 truncate text-[18px] leading-tight font-medium tracking-[-0.02em]">{ev.title}</span>
+              <span className="min-w-0 truncate text-[18px] leading-tight font-medium tracking-[-0.02em]">{showTitle(ev, locale)}</span>
             </button>
           ) : (
             <div
@@ -751,14 +761,16 @@ export function ShowRail({
                 <div className="grid grid-cols-[minmax(0,38%)_minmax(0,1fr)] gap-4 pt-2 lg:grid-cols-1">
                   <div className="relative p-1">
                     <RegistrationDots />
-                    <ExpandablePoster posterUrl={ev.posterUrl} title={ev.title} locale={locale}>
+                    <ExpandablePoster posterUrl={ev.posterUrl} title={showTitle(ev, locale)} locale={locale}>
                       <PosterFrame
                         posterUrl={ev.posterUrl}
-                        title={ev.title}
+                        title={showTitle(ev, locale)}
                         serial={buildTicketSerial(ev)}
                         imageWidth={720}
                         priority
                         transitionName="lumio-poster"
+                        hotLabel={hotLabelFor(ev.hotArtist, t.extra.hotLabel)}
+                        hotSize="md"
                       />
                     </ExpandablePoster>
                     <PosterTransitionTarget id={ev.slug} />
@@ -768,7 +780,7 @@ export function ShowRail({
                       {formatCstDateTime(ev.startTime, locale)}
                     </p>
                     <h2 className="mt-1 text-[26px] leading-[0.95] font-medium tracking-[-0.03em] break-words sm:text-[32px]">
-                      {ev.title}
+                      {showTitle(ev, locale)}
                     </h2>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] font-medium">
                       <Link
@@ -824,13 +836,14 @@ export function ShowRail({
                   <div className="mt-5">
                     <h3 className="text-[12px] text-[#161616]/55">{t.drawer.artists}</h3>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {ev.artists.map((artist) => (
+                      {orderedArtists(ev).map((artist) => (
                         <button
                           key={artist}
                           type="button"
                           onClick={() => onSelectArtist(artist)}
-                          className="rr-btn rr-press group max-w-full cursor-pointer border border-[#161616] px-2 py-0.5 text-left text-[13px] font-medium break-words"
+                          className="rr-btn rr-press group inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1.5 border border-[#161616] px-2 py-1 text-left text-[13px] font-medium break-words"
                         >
+                          {artist === ev.hotArtist && <HotTag label={hotLabelFor(artist, t.extra.hotLabel)!} size="xs" />}
                           <RollText>{artist}</RollText>
                         </button>
                       ))}
@@ -850,7 +863,7 @@ export function ShowRail({
                             className="group flex w-full cursor-pointer items-baseline justify-between gap-3 py-2 text-left"
                           >
                             <span className="min-w-0 flex-1 truncate text-[14px] font-medium group-hover:underline">
-                              {item.title}
+                              {showTitle(item, locale)}
                             </span>
                             <span className="shrink-0 text-[12px] text-[#E51919] tabular-nums">
                               {formatCstShortDate(item.startTime, locale)}
@@ -867,7 +880,7 @@ export function ShowRail({
                     {prev ? (
                       <button type="button" onClick={() => goSibling(-1)} className="rr-press flex min-w-0 cursor-pointer flex-col items-start text-left">
                         <span className="text-[#161616]/55">← {t.pages.prevShow}</span>
-                        <span className="w-full truncate">{prev.title}</span>
+                        <span className="w-full truncate">{showTitle(prev, locale)}</span>
                       </button>
                     ) : (
                       <span />
@@ -875,7 +888,7 @@ export function ShowRail({
                     {next && (
                       <button type="button" onClick={() => goSibling(1)} className="rr-press flex min-w-0 cursor-pointer flex-col items-end text-right">
                         <span className="text-[#161616]/55">{t.pages.nextShow} →</span>
-                        <span className="w-full truncate">{next.title}</span>
+                        <span className="w-full truncate">{showTitle(next, locale)}</span>
                       </button>
                     )}
                   </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { HotTag } from '@/components/site/HotTag';
 import {
   DEFAULT_POSTER_URL,
   getDisplayPosterUrl,
@@ -20,6 +21,9 @@ interface PosterFrameProps {
   transitionName?: string;
   /** Marks this poster as the one a tap morphs from. */
   dataVtPoster?: boolean;
+  /** Screen-reader text for the HOT stamp; no stamp when absent. */
+  hotLabel?: string | null;
+  hotSize?: 'xs' | 'sm' | 'md';
 }
 
 /**
@@ -38,6 +42,8 @@ export function PosterFrame({
   seeMoreLabel = 'SEE MORE',
   transitionName,
   dataVtPoster = false,
+  hotLabel,
+  hotSize = 'sm',
 }: PosterFrameProps) {
   const remoteSrc = getDisplayPosterUrl(posterUrl, imageWidth);
   // A 120px copy (a few KB, usually cached from the lists) shows at once,
@@ -107,6 +113,10 @@ export function PosterFrame({
           useDefaultPoster ? 'object-cover' : 'object-contain'
         } ${loaded ? 'opacity-100' : 'opacity-0'}`}
       />
+
+      {hotLabel && (
+        <HotTag label={hotLabel} size={hotSize} className="pointer-events-none absolute top-1.5 left-1.5 z-[15]" />
+      )}
 
       {showSeeMoreHover && (
         <div
